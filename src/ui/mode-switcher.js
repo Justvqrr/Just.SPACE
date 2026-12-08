@@ -3,8 +3,15 @@ export function setupModeSwitcher(onModeChange) {
   const menu = document.getElementById('mode-menu');
   const close = document.getElementById('mode-close');
 
-  const open = () => { menu.hidden = false; };
-  const closeMenu = () => { menu.hidden = true; };
+  const open = () => {
+    menu.hidden = false;
+    requestAnimationFrame(() => menu.classList.add('visible'));
+  };
+
+  const closeMenu = () => {
+    menu.classList.remove('visible');
+    setTimeout(() => { menu.hidden = true; }, 350);
+  };
 
   trigger.addEventListener('click', open);
   close.addEventListener('click', closeMenu);
@@ -14,11 +21,11 @@ export function setupModeSwitcher(onModeChange) {
     card.addEventListener('click', () => {
       const mode = card.dataset.mode;
       closeMenu();
-      onModeChange(mode);
+      setTimeout(() => onModeChange(mode), 200);
     });
   });
 
   window.addEventListener('keydown', e => {
-    if (e.key === 'Escape') closeMenu();
+    if (e.key === 'Escape' && !menu.hidden) closeMenu();
   });
 }
