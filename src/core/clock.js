@@ -1,4 +1,4 @@
-import { CONFIG, J2000 } from '../config.js';
+import { CONFIG, J2000, J2000_DATE_MS } from '../config.js';
 
 export class SimClock {
   constructor() {
@@ -6,6 +6,14 @@ export class SimClock {
     this.speedIndex = 2;
     this.daysSinceJ2000 = 0;
     this.elapsed = 0;
+    this.realtime = true;
+    this.rewinding = false;
+    this.syncToReal();
+  }
+
+  syncToReal() {
+    const now = Date.now();
+    this.daysSinceJ2000 = (now - J2000_DATE_MS) / 86400000;
   }
 
   get speed() {
@@ -16,17 +24,63 @@ export class SimClock {
     return CONFIG.TIME_SPEED_LABELS[this.speedIndex];
   }
 
+  setSpeedIndex(idx) {
+    this.speedIndex = idx;
+    if (idx === CONFIG.REALTIME_SPEED_INDEX) {
+      this.realtime = true;
+    } else {
+      this.realtime = false;
+    }
+  }
+
   tick(dt) {
-    if (this.paused) return;
-    this.daysSinceJ2000 += dt * this.speed * CONFIG.BASE_TIME_SCALE;
+    if (this.paused || this.rewinding) {
+      this.elapsed += dt;
+      return;
+    }
+    if (this.realtime) {
+      this.syncToReal();
+    } else {
+      this.daysSinceJ2000 += dt * this.speed * CONFIG.BASE_TIME_SCALE;
+    }
     this.elapsed += dt;
   }
 
+  async rewindToNow(duration = 1600) {
+    this.rewinding = true;
+    const targetDays = (Date.now() - J2000_DATE_MS) / 86400000;
+    const start = this.daysSinceJ2000;
+    const delta = targetDays - start;
+    if (Math.abs(delta) < 0.001) {
+      this.daysSinceJ2000 = targetDays;
+      this.realtime = true;
+      this.rewinding = false;
+      return;
+    }
+    return new Promise(resolve => {
+      const startTime = performance.now();
+      const animate = () => {
+        const t = Math.min(1, (performance.now() - startTime) / duration);
+        const eased = 1 - Math.pow(1 - t, 3);
+        this.daysSinceJ2000 = start + delta * eased;
+        if (t < 1) requestAnimationFrame(animate);
+        else {
+          this.daysSinceJ2000 = targetDays;
+          this.realtime = true;
+          this.rewinding = false;
+          resolve();
+        }
+      };
+      animate();
+    });
+  }
+
   reset() {
-    this.daysSinceJ2000 = 0;
-    this.elapsed = 0;
     this.paused = false;
     this.speedIndex = 2;
+    this.realtime = true;
+    this.elapsed = 0;
+    this.syncToReal();
   }
 
   getDate() {
@@ -43,9 +97,14 @@ export class SimClock {
     const C = Math.floor((B - 122.1) / 365.25);
     const D = Math.floor(365.25 * C);
     const E = Math.floor((B - D) / 30.6001);
-    const day = B - D - Math.floor(30.6001 * E) + F;
+    const dayF = B - D - Math.floor(30.6001 * E) + F;
     const month = E < 14 ? E - 1 : E - 13;
     const year = month > 2 ? C - 4716 : C - 4715;
-    return { year, month, day: Math.floor(day) };
+    const day = Math.floor(dayF);
+    const frac = dayF - day;
+    const hours = Math.floor(frac * 24);
+    const minutes = Math.floor((frac * 24 - hours) * 60);
+    const seconds = Math.floor(((frac * 24 - hours) * 60 - minutes) * 60);
+    return { year, month, day, hours, minutes, seconds };
   }
 }
