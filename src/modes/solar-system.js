@@ -7,7 +7,7 @@ import { createComet, updateCometTail } from '../bodies/comet.js';
 import { createSpacecraft, updateSpacecraft } from '../bodies/spacecraft.js';
 import { createLagrangePoints, updateLagrangePoints } from '../bodies/lagrange.js';
 import { createHabitableZone } from '../bodies/habitable-zone.js';
-import { createInteriorView, updateInterior, setInteriorSeparated, disposeInterior } from '../bodies/planet-interior.js';
+import { createInteriorView, updateInterior, disposeInterior } from '../bodies/planet-interior.js';
 import { createLabel } from '../ui/labels.js';
 import { PLANETS, DWARF_PLANETS, ASTEROID_BELT, KUIPER_BELT } from '../data/planets.js';
 import { COMETS } from '../data/comets.js';
@@ -25,6 +25,7 @@ export class SolarSystemMode {
     this.comets = [];
     this.spacecraft = [];
     this.labels = [];
+    this.orbits = [];
     this.gravityVisible = false;
     this.sun = null;
     this.asteroidBelt = null;
@@ -34,6 +35,7 @@ export class SolarSystemMode {
     this.asteroidDummy = new THREE.Object3D();
     this.currentInterior = null;
     this.interiorTargetPlanet = null;
+    this.interiorJustOpened = false;
   }
 
   build() {
@@ -69,10 +71,11 @@ export class SolarSystemMode {
     this.root.add(group);
 
     const orbit = createOrbitLine(p, {
-      color: isDwarf ? 0x5a4a6a : CONFIG.COLOR_ORBIT,
-      opacity: isDwarf ? 0.18 : 0.28,
+      color: isDwarf ? 0x8866aa : CONFIG.COLOR_ORBIT,
+      opacity: isDwarf ? 0.35 : 0.55,
     });
     this.root.add(orbit);
+    this.orbits.push(orbit);
 
     const label = createLabel(p.name, displayRadius + 0.6);
     mesh.add(label);
@@ -207,12 +210,14 @@ export class SolarSystemMode {
 
     const interior = createInteriorView(planetData, displayRadius);
     interior.position.copy(worldPos);
-    interior.scale.setScalar(0.01);
-    interior.userData.scaleProgress = 0;
+    interior.scale.setScalar(0.05);
     this.root.add(interior);
 
     planetMesh.visible = false;
     planetMesh.userData.wasHiddenForInterior = true;
+
+    const atmos = planetMesh.children.find(c => c.userData.isAtmosphere);
+    if (atmos) atmos.visible = false;
 
     for (const lg of interior.userData.layerGroups) {
       this.pickables.push(lg.userData.mainMesh);
@@ -221,6 +226,8 @@ export class SolarSystemMode {
 
     this.currentInterior = { group: interior, planetMesh, worldPos: worldPos.clone() };
     this.interiorTargetPlanet = planetMesh;
+    this.interiorJustOpened = true;
+    setTimeout(() => { this.interiorJustOpened = false; }, 800);
     return interior;
   }
 
@@ -233,6 +240,8 @@ export class SolarSystemMode {
     if (pMesh && pMesh.userData.wasHiddenForInterior) {
       pMesh.visible = true;
       pMesh.userData.wasHiddenForInterior = false;
+      const atmos = pMesh.children.find(c => c.userData.isAtmosphere);
+      if (atmos) atmos.visible = true;
     }
     this.currentInterior = null;
     this.interiorTargetPlanet = null;
@@ -244,6 +253,10 @@ export class SolarSystemMode {
       if (p.userData && p.userData.kind === 'interior-layer') return false;
       return true;
     });
+  }
+
+  setOrbitsVisible(visible) {
+    for (const o of this.orbits) o.visible = visible;
   }
 
   update(daysSinceJ2000, dt, elapsed) {
@@ -276,14 +289,6 @@ export class SolarSystemMode {
     }
 
     if (this.currentInterior) {
-      const sp = this.currentInterior.group.userData.scaleProgress;
-      if (sp < 1) {
-        const ns = Math.min(1, sp + dt * 3);
-        this.currentInterior.group.userData.scaleProgress = ns;
-        const eased = 0.01 + (1 - Math.pow(1 - ns, 3)) * 0.99;
-        this.currentInterior.group.scale.setScalar(eased);
-        if (ns >= 0.5) setInteriorSeparated(this.currentInterior.group, true);
-      }
       updateInterior(this.currentInterior.group, dt);
     }
   }
@@ -292,6 +297,11 @@ export class SolarSystemMode {
     this.gravityVisible = !this.gravityVisible;
     setGravityVisible(this.root, this.gravityVisible);
     return this.gravityVisible;
+  }
+
+  setGravity(on) {
+    this.gravityVisible = on;
+    setGravityVisible(this.root, on);
   }
 
   setVisible(v) { this.root.visible = v; }
