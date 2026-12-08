@@ -8,7 +8,6 @@ export const CONFIG = {
   COLOR_ACCENT: 0x00f0ff,
   COLOR_ACCENT_2: 0xff00c8,
   COLOR_ORBIT: 0x3a5a7a,
-  COLOR_ORBIT_HOVER: 0x00f0ff,
   BASE_TIME_SCALE: 1,
   TIME_SPEED_STEPS: [0.01, 0.1, 1, 10, 100, 1000, 10000],
   TIME_SPEED_LABELS: ['0.01×', '0.1×', '1×', '10×', '100×', '1k×', '10k×'],
@@ -17,21 +16,29 @@ export const CONFIG = {
   STAR_RADIUS_MAX: 4000,
   ASTEROID_COUNT: 12000,
   KUIPER_COUNT: 4000,
-  GRAVITY_GRID_SEGMENTS: 40,
-  GRAVITY_STRENGTH_SCALE: 0.5,
+  GRAVITY_GRID_SEGMENTS: 32,
+  GRAVITY_STRENGTH_SCALE: 0.3,
   BLOOM_STRENGTH: 1.1,
   BLOOM_RADIUS: 0.6,
   BLOOM_THRESHOLD: 0.25,
   HABITABLE_ZONE_INNER: 0.95,
   HABITABLE_ZONE_OUTER: 1.37,
+  SCOPE_THRESHOLDS: {
+    SOLAR_MAX: 400,
+    MILKY_MAX: 1200,
+    GALAXY_MAX: 2500,
+    UNIVERSE_MAX: 8000,
+  },
+  LABEL_FADE_NEAR: 30,
+  LABEL_FADE_FAR: 600,
+  REALTIME_SPEED_INDEX: 2,
 };
 
 export const J2000 = 2451545.0;
+export const J2000_DATE_MS = Date.UTC(2000, 0, 1, 12, 0, 0);
 
 export const MOON_DATA = {
-  earth: [
-    { name: 'Ay', distance: 0.00257, size: 1737, period: 27.32, color: 0xbbbbbb },
-  ],
+  earth: [{ name: 'Ay', distance: 0.00257, size: 1737, period: 27.32, color: 0xbbbbbb }],
   mars: [
     { name: 'Phobos', distance: 0.000063, size: 11, period: 0.319, color: 0x776655 },
     { name: 'Deimos', distance: 0.000157, size: 6, period: 1.263, color: 0x887766 },
@@ -60,7 +67,5 @@ export const MOON_DATA = {
     { name: 'Triton', distance: 0.00237, size: 1353, period: 5.877, color: 0xddccbb },
     { name: 'Nereid', distance: 0.03686, size: 170, period: 360.13, color: 0x887766 },
   ],
-  pluto: [
-    { name: 'Charon', distance: 0.00013, size: 606, period: 6.387, color: 0xaaaaaa },
-  ],
+  pluto: [{ name: 'Charon', distance: 0.00013, size: 606, period: 6.387, color: 0xaaaaaa }],
 };
