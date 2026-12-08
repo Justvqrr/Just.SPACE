@@ -8,13 +8,43 @@ export class UniverseMapMode {
     this.root.name = 'universe-map';
     this.root.visible = false;
     this.pickables = [];
+    this.labels = [];
   }
 
   build() {
     this.scene.add(this.root);
 
+    const laniakeaMarker = new THREE.Group();
+    laniakeaMarker.userData.pickable = true;
+    laniakeaMarker.userData.kind = 'laniakea-locator';
+    laniakeaMarker.userData.info = {
+      name: 'LANIAKEA',
+      subtitle: 'Süperküme',
+      stats: {
+        'Çap': '520 milyon ışık yılı',
+        'Galaksi Sayısı': '~100.000',
+        'Merkez': 'Büyük Çekici',
+      },
+      desc: 'Samanyolu\'nun da içinde bulunduğu dev süperküme. 2014\'te keşfedildi.',
+    };
+    const halo = new THREE.Mesh(
+      new THREE.SphereGeometry(25, 24, 16),
+      new THREE.MeshBasicMaterial({ color: 0xa060ff, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    laniakeaMarker.add(halo);
+    const core = new THREE.Mesh(
+      new THREE.SphereGeometry(5, 20, 12),
+      new THREE.MeshBasicMaterial({ color: 0xcc99ff })
+    );
+    laniakeaMarker.add(core);
+    const label = createLabel('LANIAKEA SÜPERKÜMESİ', 30);
+    laniakeaMarker.add(label);
+    this.labels.push(label);
+    this.root.add(laniakeaMarker);
+    this.pickables.push(laniakeaMarker);
+
     const nodes = [];
-    for (let i = 0; i < 120; i++) {
+    for (let i = 0; i < 140; i++) {
       nodes.push(new THREE.Vector3(
         (Math.random() - 0.5) * 800,
         (Math.random() - 0.5) * 800,
@@ -37,6 +67,7 @@ export class UniverseMapMode {
         }
       }
     }
+
     const filamentGeom = new THREE.BufferGeometry();
     filamentGeom.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     const filamentMat = new THREE.LineBasicMaterial({ color: 0xa060ff, transparent: true, opacity: 0.3 });
@@ -44,48 +75,21 @@ export class UniverseMapMode {
 
     const nodeGeom = new THREE.SphereGeometry(1.5, 12, 8);
     for (const p of nodes) {
-      const mat = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
-      const m = new THREE.Mesh(nodeGeom, mat);
+      const m = new THREE.Mesh(nodeGeom, new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
       m.position.copy(p);
       this.root.add(m);
     }
 
-    this._addBoundary();
-    this._addLabels();
-    this._addQuasars();
-  }
-
-  _addBoundary() {
     const boundaryGeom = new THREE.SphereGeometry(500, 48, 32);
     const boundaryMat = new THREE.MeshBasicMaterial({
-      color: 0x6600aa,
-      wireframe: true,
-      transparent: true,
-      opacity: 0.08,
+      color: 0x6600aa, wireframe: true, transparent: true, opacity: 0.08,
     });
     this.root.add(new THREE.Mesh(boundaryGeom, boundaryMat));
 
-    const label = createLabel('GÖZLEMLENEBİLİR EVREN SINIRI', 520);
-    this.root.add(label);
-  }
+    const boundaryLabel = createLabel('GÖZLEMLENEBİLİR EVREN SINIRI', 520);
+    this.root.add(boundaryLabel);
+    this.labels.push(boundaryLabel);
 
-  _addLabels() {
-    const regions = [
-      { pos: [300, 300, 300], text: 'LANIAKEA SÜPERKÜMESİ' },
-      { pos: [-400, -100, -200], text: 'KOZMİK AĞ' },
-      { pos: [0, -400, 200], text: 'BÜYÜK BOŞLUK' },
-      { pos: [200, 200, -400], text: 'FİLAMENT' },
-    ];
-    for (const r of regions) {
-      const group = new THREE.Group();
-      group.position.set(...r.pos);
-      const label = createLabel(r.text, 0);
-      group.add(label);
-      this.root.add(group);
-    }
-  }
-
-  _addQuasars() {
     const quasars = [
       { name: 'TON 618', pos: [-300, 200, -300], info: '660 milyar Güneş kütlesi kara delik' },
       { name: '3C 273', pos: [350, -250, 200], info: 'İlk keşfedilen kuazar' },
@@ -109,17 +113,12 @@ export class UniverseMapMode {
       group.add(body);
       const halo = new THREE.Mesh(
         new THREE.SphereGeometry(6, 16, 12),
-        new THREE.MeshBasicMaterial({
-          color: 0xff00ff,
-          transparent: true,
-          opacity: 0.2,
-          blending: THREE.AdditiveBlending,
-          depthWrite: false,
-        })
+        new THREE.MeshBasicMaterial({ color: 0xff00ff, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false })
       );
       group.add(halo);
       const label = createLabel(q.name, 8);
       group.add(label);
+      this.labels.push(label);
       this.root.add(group);
       this.pickables.push(group);
     }
@@ -129,13 +128,7 @@ export class UniverseMapMode {
     this.root.rotation.y += dt * 0.002;
   }
 
-  toggleGravity() {
-    return false;
-  }
-
-  setVisible(v) {
-    this.root.visible = v;
-  }
-
+  toggleGravity() { return false; }
+  setVisible(v) { this.root.visible = v; }
   reset() {}
 }
