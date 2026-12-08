@@ -30,16 +30,17 @@ export function updateLabelFade(camera, labels, visible) {
   if (!labels) return;
   const near = CONFIG.LABEL_FADE_NEAR;
   const far = CONFIG.LABEL_FADE_FAR;
+  const far2 = CONFIG.LABEL_FADE_FAR2;
   for (const label of labels) {
     if (!label.parent) continue;
     label.parent.getWorldPosition(_worldPos);
     const dist = camera.position.distanceTo(_worldPos);
     let op;
     if (!visible) op = 0;
-    else if (dist < near) op = Math.min(1, (dist - near * 0.3) / (near * 0.5));
-    else if (dist > far) op = 0;
-    else if (dist > far * 0.75) op = 1 - (dist - far * 0.75) / (far * 0.25);
-    else op = 1;
+    else if (dist < near) op = Math.max(0.15, dist / near);
+    else if (dist < far) op = 1;
+    else if (dist < far2) op = 1 - (dist - far) / (far2 - far);
+    else op = 0;
     op = Math.max(0, Math.min(1, op));
     if (label.element) {
       label.element.style.opacity = op;
