@@ -15,12 +15,15 @@ export function setupInput(renderer, camera, getPickables, onPick) {
     const dx = e.clientX - downPos.x;
     const dy = e.clientY - downPos.y;
     if (dx * dx + dy * dy > 25) return;
+
     const rect = el.getBoundingClientRect();
     ndc.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
     ndc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     raycaster.setFromCamera(ndc, camera);
-    const pickables = getPickables();
+
+    const pickables = typeof getPickables === 'function' ? getPickables() : getPickables;
     if (!pickables || !pickables.length) return;
+
     const hits = raycaster.intersectObjects(pickables, true);
     if (hits.length) {
       let obj = hits[0].object;
