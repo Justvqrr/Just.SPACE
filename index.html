@@ -93,14 +93,14 @@ setTimeout(function(){
     <span class="brand-mark">◉</span>
     <span class="brand-text">JUST<span class="accent">.</span>SPACE</span>
     <button class="help-icon" id="help-icon" type="button" title="Kontroller">
-      <svg viewBox="0 0 24 24" width="16" height="16">
+      <svg viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
         <path d="M9.5 9 Q9.5 6.5 12 6.5 Q14.5 6.5 14.5 8.8 Q14.5 10.5 12.5 11.5 Q12 11.8 12 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
         <circle cx="12" cy="16.5" r="1" fill="currentColor"/>
       </svg>
     </button>
     <button class="help-icon" id="settings-icon" type="button" title="Ayarlar">
-      <svg viewBox="0 0 24 24" width="16" height="16">
+      <svg viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/>
         <path d="M12 2 L12 5 M12 19 L12 22 M2 12 L5 12 M19 12 L22 12 M4.5 4.5 L6.5 6.5 M17.5 17.5 L19.5 19.5 M4.5 19.5 L6.5 17.5 M17.5 6.5 L19.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
       </svg>
@@ -114,7 +114,7 @@ setTimeout(function(){
     <div class="readout-label">EPOCH</div>
     <div class="readout-value" id="readout-date">--</div>
   </div>
-  <div class="readout">
+  <div class="readout readout-clock">
     <div class="readout-label">TIME</div>
     <div class="readout-value" id="readout-clock">--:--:--</div>
   </div>
@@ -131,7 +131,7 @@ setTimeout(function(){
 <aside class="hud hud-br">
   <div class="ctrl-block">
     <label class="ctrl-label" for="time-slider">ZAMAN AKIŞI</label>
-    <input type="range" id="time-slider" min="0" max="6" step="1" value="2">
+    <input type="range" id="time-slider" min="0" max="6" step="1" value="0">
     <div class="ctrl-readout"><span id="time-val">1×</span></div>
   </div>
   <div class="ctrl-btn-row">
@@ -214,7 +214,7 @@ setTimeout(function(){
     <div class="settings-body">
       <div class="settings-group">
         <div class="settings-title">GÖRÜNTÜ</div>
-        <label class="settings-row"><span>Bloom yoğunluğu</span><input type="range" id="set-bloom" min="0" max="3" step="0.1" value="1.1"></label>
+        <label class="settings-row"><span>Bloom yoğunluğu</span><input type="range" id="set-bloom" min="0" max="3" step="0.1" value="1.0"></label>
         <label class="settings-row"><span>Etiketler</span><input type="checkbox" id="set-labels" checked></label>
         <label class="settings-row"><span>Yörünge çizgileri</span><input type="checkbox" id="set-orbits" checked></label>
         <label class="settings-row"><span>Kütleçekim ızgarası varsayılan</span><input type="checkbox" id="set-gravity"></label>
