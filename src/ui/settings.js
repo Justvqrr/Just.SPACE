@@ -17,6 +17,8 @@ export function setupSettings(callbacks) {
   const gravityInput = document.getElementById('set-gravity');
   const defaultsBtn = document.getElementById('set-defaults');
 
+  if (!modal) return { show: () => {}, hide: () => {}, state: DEFAULTS };
+
   let state = { ...DEFAULTS };
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
@@ -53,6 +55,7 @@ export function setupSettings(callbacks) {
   gravityInput.addEventListener('change', e => {
     state.gravity = e.target.checked;
     if (callbacks.setGravityDefault) callbacks.setGravityDefault(state.gravity);
+    save();
   });
 
   defaultsBtn.addEventListener('click', () => {
@@ -78,7 +81,10 @@ export function setupSettings(callbacks) {
   closeBtn.addEventListener('click', hide);
   modal.addEventListener('click', e => { if (e.target === modal) hide(); });
 
-  setTimeout(apply, 100);
+  setTimeout(() => {
+    apply();
+    if (callbacks.setGravityDefault) callbacks.setGravityDefault(state.gravity);
+  }, 100);
 
   return { show, hide, state };
 }
