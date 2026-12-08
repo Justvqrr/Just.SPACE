@@ -1,0 +1,57 @@
+export const SPACECRAFT = [
+  {
+    id: 'voyager1',
+    name: 'VOYAGER 1',
+    color: 0xffaa44,
+    basePos: [200, 50, -120],
+    drift: [0.15, 0.03, -0.08],
+    desc: '1977\'de fırlatıldı. 2012\'de yıldızlararası uzaya giren ilk insan yapımı nesne. Şu an Dünya\'dan 24+ milyar km uzakta.',
+    info: {
+      'Fırlatma': '5 Eylül 1977',
+      'Hız': '~17 km/s',
+      'Durum': 'Yıldızlararası uzay',
+      'Altın Plak': 'Taşıyor',
+    },
+  },
+  {
+    id: 'voyager2',
+    name: 'VOYAGER 2',
+    color: 0xffcc66,
+    basePos: [-180, -60, 160],
+    drift: [-0.12, -0.04, 0.10],
+    desc: '1977\'de fırlatıldı. Tek başına 4 gaz devini ziyaret eden tek uzay aracı. 2018\'de yıldızlararası uzaya geçti.',
+    info: {
+      'Fırlatma': '20 Ağustos 1977',
+      'Hız': '~15.4 km/s',
+      'Durum': 'Yıldızlararası uzay',
+      'Ziyaret': 'Jüpiter, Satürn, Uranüs, Neptün',
+    },
+  },
+  {
+    id: 'newhorizons',
+    name: 'NEW HORIZONS',
+    color: 0xaaddff,
+    basePos: [250, 30, 110],
+    drift: [0.18, 0.02, 0.08],
+    desc: '2006\'da fırlatıldı. 2015\'te Plüton\'un, 2019\'da Arrokoth\'un yanından geçti. Kuiper Kuşağı\'nda ilerliyor.',
+    info: {
+      'Fırlatma': '19 Ocak 2006',
+      'Hız': '~14 km/s',
+      'Ziyaret': 'Plüton (2015), Arrokoth (2019)',
+    },
+  },
+  {
+    id: 'parker',
+    name: 'PARKER SOLAR PROBE',
+    color: 0xff5533,
+    basePos: [22, 3, -15],
+    orbitRadius: 22,
+    orbitPeriod: 88,
+    desc: 'Güneş\'e en yakın insan yapımı nesne. 2024\'te saatte 690.000 km hıza ulaşarak rekor kırdı.',
+    info: {
+      'Fırlatma': '12 Ağustos 2018',
+      'En Yakın Mesafe': '6.1 milyon km',
+      'Rekor Hız': '690.000 km/sa',
+    },
+  },
+];
