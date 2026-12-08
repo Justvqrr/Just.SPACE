@@ -4,7 +4,15 @@ import { positionFromMeanAnomaly } from '../physics/orbital.js';
 import { createAtmosphereMaterial } from '../textures/sun-shader.js';
 
 function getDisplayRadius(size) {
-  return Math.pow(size / 6371, 0.5) * 1.0;
+  return Math.pow(size / 6371, 0.5);
+}
+
+function massInTons(earthMass) {
+  const tons = earthMass * 5.972e21;
+  if (tons >= 1e24) return `${(tons / 1e24).toFixed(2)} × 10²⁴ ton`;
+  if (tons >= 1e21) return `${(tons / 1e21).toFixed(2)} × 10²¹ ton`;
+  if (tons >= 1e18) return `${(tons / 1e18).toFixed(2)} × 10¹⁸ ton`;
+  return `${tons.toExponential(2)} ton`;
 }
 
 export function createPlanet(planetData, isDwarf = false) {
@@ -27,6 +35,7 @@ export function createPlanet(planetData, isDwarf = false) {
   mesh.userData.pickable = true;
   mesh.userData.kind = group.userData.kind;
   mesh.userData.data = planetData;
+  mesh.userData.displayRadius = displayRadius;
   mesh.userData.info = buildInfo(planetData);
   group.add(mesh);
   group.userData.mesh = mesh;
@@ -36,11 +45,7 @@ export function createPlanet(planetData, isDwarf = false) {
     addRings(mesh, displayRadius, 1.4, 2.3);
   } else if (planetData.id === 'uranus') {
     const ring = addRings(mesh, displayRadius, 1.6, 1.9);
-    if (ring) {
-      ring.rotation.z = Math.PI / 2;
-      ring.rotation.x = 0;
-      ring.material.opacity = 0.35;
-    }
+    if (ring) { ring.rotation.z = Math.PI / 2; ring.rotation.x = 0; ring.material.opacity = 0.35; }
   } else if (planetData.id === 'jupiter') {
     const ring = addRings(mesh, displayRadius, 1.4, 1.6);
     if (ring) ring.material.opacity = 0.15;
@@ -50,6 +55,7 @@ export function createPlanet(planetData, isDwarf = false) {
     const atmosGeom = new THREE.SphereGeometry(displayRadius * 1.08, 32, 16);
     const atmosMat = createAtmosphereMaterial(planetData.id === 'earth' ? 0x4499ff : 0xffcc66);
     const atmos = new THREE.Mesh(atmosGeom, atmosMat);
+    atmos.userData.isAtmosphere = true;
     mesh.add(atmos);
   }
 
@@ -62,34 +68,29 @@ function addRings(planetMesh, radius, innerMul, outerMul) {
   const geom = new THREE.RingGeometry(inner, outer, 128, 1);
   const tex = generateRingTexture();
   const mat = new THREE.MeshBasicMaterial({
-    map: tex,
-    side: THREE.DoubleSide,
-    transparent: true,
-    opacity: 0.85,
-    depthWrite: false,
+    map: tex, side: THREE.DoubleSide, transparent: true, opacity: 0.85, depthWrite: false,
   });
   const ring = new THREE.Mesh(geom, mat);
   ring.rotation.x = Math.PI / 2;
   ring.rotation.z = 0.47;
-  ring.userData.isRing = true;
   planetMesh.add(ring);
   return ring;
 }
 
 function buildInfo(planetData) {
-  const stats = {
-    'Yörünge (AU)': planetData.a.toFixed(3),
-    'Periyot': `${planetData.period.toFixed(1)} gün`,
-    'Eksen Eğikliği': `${planetData.i.toFixed(2)}°`,
-    'Yarıçap': `${planetData.size.toLocaleString('tr-TR')} km`,
-    'Kütle': `${planetData.mass} × Dünya`,
-    'Ort. Sıcaklık': `${planetData.temp} °C`,
-  };
   return {
     name: planetData.name,
     subtitle: planetData.subtitle,
-    stats,
+    stats: {
+      'Yörünge (AU)': planetData.a.toFixed(3),
+      'Periyot': `${planetData.period.toFixed(1)} gün`,
+      'Eksen Eğikliği': `${planetData.i.toFixed(2)}°`,
+      'Yarıçap': `${planetData.size.toLocaleString('tr-TR')} km`,
+      'Kütle': massInTons(planetData.mass),
+      'Ort. Sıcaklık': `${planetData.temp} °C`,
+    },
     desc: planetData.desc,
+    hint: 'İç yapıyı görmek için tıkla →',
   };
 }
 
@@ -108,20 +109,8 @@ export function createMoon(moonData, planetDisplayRadius) {
   const displayRadius = Math.max(0.06, Math.pow(moonData.size / 6371, 0.5) * 0.3);
   const geom = new THREE.SphereGeometry(displayRadius, 16, 12);
   const tex = generateMoonTexture(moonData.color, 64);
-  const mat = new THREE.MeshStandardMaterial({
-    map: tex,
-    roughness: 0.9,
-    metalness: 0.0,
-  });
+  const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9 });
   const mesh = new THREE.Mesh(geom, mat);
-
   const orbitRadius = planetDisplayRadius + 0.4 + (moonData.distance * 30);
-
-  return {
-    mesh,
-    displayRadius,
-    orbitRadius,
-    period: moonData.period,
-    name: moonData.name,
-  };
+  return { mesh, displayRadius, orbitRadius, period: moonData.period, name: moonData.name };
 }
