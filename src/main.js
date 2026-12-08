@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CONFIG } from './config.js';
 import { createScene, createStarfield } from './core/scene.js';
 import { createCamera } from './core/camera.js';
 import { createRenderer, createComposer } from './core/renderer.js';
@@ -12,8 +13,11 @@ import { UniverseMapMode } from './modes/universe-map.js';
 
 import { setupModeSwitcher } from './ui/mode-switcher.js';
 import { setupHUD, setupControls } from './ui/hud.js';
-import { createLabelRenderer } from './ui/labels.js';
+import { createLabelRenderer, updateLabelFade } from './ui/labels.js';
 import { setupInfoPanel } from './ui/info-panel.js';
+import { setupTutorial } from './ui/tutorial.js';
+import { setupSettings } from './ui/settings.js';
+import { createScopeBanner } from './ui/scope-banner.js';
 
 class ModeManager {
   constructor() {
@@ -21,37 +25,35 @@ class ModeManager {
     this.current = null;
     this.onChange = null;
   }
-  register(name, mode) {
-    this.modes[name] = mode;
-  }
-  setChangeCallback(fn) {
-    this.onChange = fn;
-  }
+  register(name, mode) { this.modes[name] = mode; }
+  setChangeCallback(fn) { this.onChange = fn; }
   switchTo(name) {
     if (!this.modes[name] || this.current === name) return false;
-    if (this.current && this.modes[this.current]) {
-      this.modes[this.current].setVisible(false);
-    }
+    if (this.current && this.modes[this.current]) this.modes[this.current].setVisible(false);
     this.current = name;
     this.modes[name].setVisible(true);
     if (this.onChange) this.onChange(name, this.modes[name]);
     return true;
   }
-  update(daysSinceJ2000, dt, elapsed) {
-    const mode = this.modes[this.current];
-    if (mode && mode.update) mode.update(daysSinceJ2000, dt, elapsed);
+  update(d, dt, e) {
+    const m = this.modes[this.current];
+    if (m && m.update) m.update(d, dt, e);
   }
   getPickables() {
-    const mode = this.modes[this.current];
-    return (mode && mode.pickables) || [];
+    const m = this.modes[this.current];
+    return (m && m.pickables) || [];
   }
   toggleGravity() {
-    const mode = this.modes[this.current];
-    if (mode && mode.toggleGravity) return mode.toggleGravity();
+    const m = this.modes[this.current];
+    if (m && m.toggleGravity) return m.toggleGravity();
     return false;
   }
   reset() {
     Object.values(this.modes).forEach(m => { if (m.reset) m.reset(); });
+  }
+  getCurrentLabels() {
+    const m = this.modes[this.current];
+    return (m && m.labels) || [];
   }
 }
 
@@ -60,11 +62,14 @@ const loader = document.getElementById('loader');
 const loaderBar = document.getElementById('loader-bar');
 const loaderPercent = document.getElementById('loader-percent');
 const loaderTask = document.getElementById('loader-task');
-
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-let scene, renderer, camera, controls, composer, labelRenderer, clock, starfield;
-let modeManager, hud, infoPanel;
+let scene, renderer, camera, controls, composer, bloomPass, labelRenderer, clock, starfield;
+let modeManager, hud, infoPanel, scopeBanner, settingsUI, tutorialUI;
+let labelsVisible = true;
+let orbitsVisible = true;
+let scopeByZoom = true;
+let lastScopeCheck = 0;
 
 const modeTitles = {
   'solar-system': 'SCOPE // SOLAR SYSTEM',
@@ -73,25 +78,17 @@ const modeTitles = {
   'universe-map': 'SCOPE // UNIVERSE MAP',
 };
 
-const modeHints = {
-  'solar-system': 'Gezegen seç · Kuyruklu yıldızları izle · Lagrange noktalarını gör',
-  'milky-way': 'Yıldızlara tıkla · Ötegezegen sistemlerini keşfet',
-  'galaxy-map': 'Galaksilere tıkla · Kümeleri ve boşlukları gör',
-  'universe-map': 'Kozmik ağı keşfet · Kuazarları incele',
-};
-
 const modeCameraConfigs = {
   'solar-system': { pos: [80, 100, 180], target: [0, 0, 0], max: 3000 },
-  'milky-way': { pos: [0, 300, 600], target: [0, 0, 0], max: 2500 },
-  'galaxy-map': { pos: [0, 400, 800], target: [0, 0, 0], max: 3000 },
-  'universe-map': { pos: [0, 500, 1000], target: [0, 0, 0], max: 4000 },
+  'milky-way': { pos: [0, 300, 600], target: [0, 0, 0], max: 5000 },
+  'galaxy-map': { pos: [0, 400, 800], target: [0, 0, 0], max: 8000 },
+  'universe-map': { pos: [0, 500, 1000], target: [0, 0, 0], max: 12000 },
 };
 
 function updateLoaderProgress(percent) {
   if (loaderBar) loaderBar.style.width = Math.max(0, Math.min(100, percent)) + '%';
   if (loaderPercent) loaderPercent.textContent = String(Math.round(percent)).padStart(2, '0');
 }
-
 function updateLoaderTask(text) {
   if (loaderTask) loaderTask.textContent = text;
 }
@@ -112,7 +109,6 @@ async function runLoader() {
     { text: 'Arayüz bağlanıyor', work: initUI },
     { text: 'Sistem hazır', work: null },
   ];
-
   const total = steps.length;
   for (let i = 0; i < total; i++) {
     const step = steps[i];
@@ -120,11 +116,7 @@ async function runLoader() {
     updateLoaderProgress((i / total) * 100);
     await sleep(130);
     if (step.work) {
-      try {
-        await step.work();
-      } catch (e) {
-        console.error('Step failed:', step.text, e);
-      }
+      try { await step.work(); } catch (e) { console.error('Step failed:', step.text, e); }
     }
   }
   updateLoaderTask('Sistem hazır');
@@ -145,6 +137,7 @@ async function initRenderer() {
   controls = cam.controls;
   const comp = createComposer(renderer, scene, camera);
   composer = comp.composer;
+  bloomPass = comp.bloomPass;
   labelRenderer = createLabelRenderer(stage);
   clock = new SimClock();
 }
@@ -187,47 +180,138 @@ async function initUniverseMap() {
 async function initUI() {
   hud = setupHUD(clock);
   infoPanel = setupInfoPanel();
+  scopeBanner = createScopeBanner();
 
   modeManager.switchTo('solar-system');
 
   modeManager.setChangeCallback((name) => {
-    document.getElementById('mode-label').textContent = modeTitles[name];
-    document.getElementById('mode-hint').textContent = modeHints[name];
+    document.getElementById('mode-label').textContent = modeTitles[name] || '';
     const cfg = modeCameraConfigs[name];
-    if (cfg) {
+    if (cfg && !scopeByZoom) {
       camera.position.set(...cfg.pos);
       controls.target.set(...cfg.target);
       controls.maxDistance = cfg.max;
       controls.update();
     }
     infoPanel.hide();
+    if (name === 'solar-system') {
+      const solar = modeManager.modes['solar-system'];
+      if (solar && solar.exitInterior) solar.exitInterior();
+    }
   });
 
   setupModeSwitcher(name => {
+    scopeByZoom = false;
     modeManager.switchTo(name);
+    scopeBanner.show(name);
+    setTimeout(() => { scopeByZoom = true; }, 500);
   });
 
   setupControls(clock, {
     toggleGravity: () => modeManager.toggleGravity(),
-    reset: () => {
+    reset: async () => {
+      scopeByZoom = false;
+      const solar = modeManager.modes['solar-system'];
+      if (solar && solar.exitInterior) solar.exitInterior();
+      modeManager.switchTo('solar-system');
+      scopeBanner.show('solar-system');
+      const cfg = modeCameraConfigs['solar-system'];
+      await animateCameraTo(cfg.pos, cfg.target, 1400);
       clock.reset();
-      document.getElementById('time-slider').value = 2;
-      hud.refreshSpeed();
-      modeManager.reset();
-      const cfg = modeCameraConfigs[modeManager.current];
-      if (cfg) {
-        camera.position.set(...cfg.pos);
-        controls.target.set(...cfg.target);
-      }
+      hud.syncSlider();
+      clock.syncToReal();
       infoPanel.hide();
+      setTimeout(() => { scopeByZoom = true; }, 200);
     },
   });
 
   setupInput(renderer, camera, () => modeManager.getPickables(), obj => {
-    if (obj.userData.info) infoPanel.show(obj.userData.info);
+    if (obj.userData && obj.userData.kind === 'interior-layer') {
+      if (obj.userData.layerData) infoPanel.show(obj.userData.layerData);
+      return;
+    }
+    if (modeManager.current === 'solar-system') {
+      if (obj.userData && (obj.userData.kind === 'planet' || obj.userData.kind === 'dwarf')) {
+        const solar = modeManager.modes['solar-system'];
+        const interior = solar.enterInterior(obj);
+        const wp = new THREE.Vector3();
+        obj.getWorldPosition(wp);
+        const offset = obj.userData.displayRadius ? obj.userData.displayRadius * 4.5 : 4;
+        animateCameraTo(
+          [wp.x + offset, wp.y + offset * 0.6, wp.z + offset],
+          [wp.x, wp.y, wp.z],
+          1200
+        );
+        if (obj.userData.info) infoPanel.show(obj.userData.info);
+        return;
+      }
+    }
+    if (obj.userData && obj.userData.info) infoPanel.show(obj.userData.info);
+  });
+
+  tutorialUI = setupTutorial();
+
+  settingsUI = setupSettings({
+    setBloom: (v) => { if (bloomPass) bloomPass.strength = v; },
+    setLabels: (v) => {
+      labelsVisible = v;
+    },
+    setOrbits: (v) => {
+      orbitsVisible = v;
+      const solar = modeManager.modes['solar-system'];
+      if (solar) {
+        solar.root.traverse(obj => {
+          if (obj.material && obj.material.isLineBasicMaterial && obj.geometry && obj.geometry.attributes.position && obj.geometry.attributes.position.count > 10 && !obj.userData.isGravityGrid) {
+            obj.visible = v;
+          }
+        });
+      }
+    },
+    setGravityDefault: (v) => {
+      const solar = modeManager.modes['solar-system'];
+      if (solar && solar.gravityVisible !== v) solar.toggleGravity();
+      const btn = document.getElementById('btn-gravity');
+      if (btn) btn.classList.toggle('active', v);
+    },
   });
 
   window.addEventListener('resize', onResize);
+}
+
+function animateCameraTo(pos, target, duration = 1000) {
+  return new Promise(resolve => {
+    const startPos = camera.position.clone();
+    const startTarget = controls.target.clone();
+    const endPos = new THREE.Vector3(...pos);
+    const endTarget = new THREE.Vector3(...target);
+    const startTime = performance.now();
+    const animate = () => {
+      const t = Math.min(1, (performance.now() - startTime) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      camera.position.lerpVectors(startPos, endPos, eased);
+      controls.target.lerpVectors(startTarget, endTarget, eased);
+      controls.update();
+      if (t < 1) requestAnimationFrame(animate);
+      else resolve();
+    };
+    animate();
+  });
+}
+
+function checkScopeByZoom() {
+  if (!scopeByZoom) return;
+  const dist = camera.position.length();
+  const T = CONFIG.SCOPE_THRESHOLDS;
+  let scope;
+  if (dist < T.SOLAR_MAX) scope = 'solar-system';
+  else if (dist < T.MILKY_MAX) scope = 'milky-way';
+  else if (dist < T.GALAXY_MAX) scope = 'galaxy-map';
+  else scope = 'universe-map';
+  if (scope !== modeManager.current) {
+    if (modeManager.switchTo(scope)) {
+      scopeBanner.show(scope);
+    }
+  }
 }
 
 function onResize() {
@@ -236,6 +320,15 @@ function onResize() {
   renderer.setSize(window.innerWidth, window.innerHeight);
   composer.setSize(window.innerWidth, window.innerHeight);
   labelRenderer.setSize(window.innerWidth, window.innerHeight);
+  const pixelRatio = renderer.getPixelRatio();
+  if (composer.passes) {
+    for (const p of composer.passes) {
+      if (p.material && p.material.uniforms && p.material.uniforms.resolution) {
+        p.material.uniforms.resolution.value.x = 1 / (window.innerWidth * pixelRatio);
+        p.material.uniforms.resolution.value.y = 1 / (window.innerHeight * pixelRatio);
+      }
+    }
+  }
 }
 
 let lastTime = performance.now();
@@ -264,6 +357,15 @@ function animate(now) {
   modeManager.update(clock.daysSinceJ2000, dt, clock.elapsed);
 
   if (starfield) starfield.rotation.y += dt * 0.0008;
+
+  lastScopeCheck += dt;
+  if (lastScopeCheck > 0.25) {
+    checkScopeByZoom();
+    lastScopeCheck = 0;
+  }
+
+  const labels = modeManager.getCurrentLabels();
+  updateLabelFade(camera, labels, labelsVisible);
 
   controls.update();
   composer.render();
