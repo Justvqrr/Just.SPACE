@@ -65,6 +65,7 @@ export function setupControls(clock, callbacks) {
   });
 
   resetBtn.addEventListener('click', () => {
+    if (callbacks.isResetting && callbacks.isResetting()) return;
     callbacks.reset();
     pauseBtn.innerHTML = '<span class="btn-icon">❚❚</span><span class="btn-text">DURDUR</span>';
     pauseBtn.classList.remove('active');
