@@ -3,10 +3,15 @@ import { createSun, updateSun } from '../bodies/sun.js';
 import { createPlanet, updatePlanetPosition, createMoon } from '../bodies/planet.js';
 import { createOrbitLine } from '../bodies/orbit.js';
 import { attachGravityGrid, setGravityVisible } from '../bodies/gravity-grid.js';
+import { createComet, updateCometTail } from '../bodies/comet.js';
+import { createSpacecraft, updateSpacecraft } from '../bodies/spacecraft.js';
+import { createLagrangePoints, updateLagrangePoints } from '../bodies/lagrange.js';
+import { createHabitableZone } from '../bodies/habitable-zone.js';
 import { createLabel } from '../ui/labels.js';
 import { PLANETS, DWARF_PLANETS, ASTEROID_BELT, KUIPER_BELT } from '../data/planets.js';
-import { MOON_DATA } from '../config.js';
-import { CONFIG } from '../config.js';
+import { COMETS } from '../data/comets.js';
+import { SPACECRAFT } from '../data/spacecraft.js';
+import { MOON_DATA, CONFIG } from '../config.js';
 
 export class SolarSystemMode {
   constructor(scene) {
@@ -16,12 +21,15 @@ export class SolarSystemMode {
     this.pickables = [];
     this.planetGroups = [];
     this.moonSystems = [];
+    this.comets = [];
+    this.spacecraft = [];
     this.gravityVisible = false;
     this.sun = null;
     this.asteroidBelt = null;
     this.kuiperBelt = null;
+    this.lagrangeGroup = null;
+    this.earthGroup = null;
     this.asteroidDummy = new THREE.Object3D();
-    this.moonDummy = new THREE.Object3D();
   }
 
   build() {
@@ -31,6 +39,10 @@ export class SolarSystemMode {
     this._buildDwarfPlanets();
     this._buildAsteroidBelt();
     this._buildKuiperBelt();
+    this._buildHabitableZone();
+    this._buildComets();
+    this._buildSpacecraft();
+    this._buildLagrangePoints();
   }
 
   _buildSun() {
@@ -45,15 +57,11 @@ export class SolarSystemMode {
   }
 
   _buildPlanets() {
-    for (const p of PLANETS) {
-      this._spawnBody(p, false);
-    }
+    for (const p of PLANETS) this._spawnBody(p, false);
   }
 
   _buildDwarfPlanets() {
-    for (const p of DWARF_PLANETS) {
-      this._spawnBody(p, true);
-    }
+    for (const p of DWARF_PLANETS) this._spawnBody(p, true);
   }
 
   _spawnBody(p, isDwarf) {
@@ -74,6 +82,8 @@ export class SolarSystemMode {
 
     this.pickables.push(mesh);
     this.planetGroups.push({ group, data: p, isDwarf, orbit });
+
+    if (p.id === 'earth') this.earthGroup = group;
 
     if (MOON_DATA[p.id]) {
       const moonSystem = { planetGroup: group, moons: [] };
@@ -105,30 +115,18 @@ export class SolarSystemMode {
     const count = CONFIG.ASTEROID_COUNT;
     const geom = new THREE.IcosahedronGeometry(0.08, 0);
     const mat = new THREE.MeshStandardMaterial({
-      color: 0x887766,
-      roughness: 1.0,
-      metalness: 0.1,
-      flatShading: true,
+      color: 0x887766, roughness: 1.0, metalness: 0.1, flatShading: true,
     });
     const inst = new THREE.InstancedMesh(geom, mat, count);
     inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     inst.frustumCulled = false;
-
     const s = CONFIG.AU_TO_UNITS;
     for (let i = 0; i < count; i++) {
       const angle = Math.random() * Math.PI * 2;
       const r = (ASTEROID_BELT.innerRadius + Math.random() * (ASTEROID_BELT.outerRadius - ASTEROID_BELT.innerRadius)) * s;
       const y = (Math.random() - 0.5) * ASTEROID_BELT.thickness * s * 0.5;
-      this.asteroidDummy.position.set(
-        Math.cos(angle) * r,
-        y,
-        Math.sin(angle) * r
-      );
-      this.asteroidDummy.rotation.set(
-        Math.random() * Math.PI,
-        Math.random() * Math.PI,
-        Math.random() * Math.PI
-      );
+      this.asteroidDummy.position.set(Math.cos(angle) * r, y, Math.sin(angle) * r);
+      this.asteroidDummy.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, Math.random() * Math.PI);
       const sc = 0.3 + Math.random() * 1.5;
       this.asteroidDummy.scale.set(sc, sc, sc);
       this.asteroidDummy.updateMatrix();
@@ -162,16 +160,50 @@ export class SolarSystemMode {
     geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
     const mat = new THREE.PointsMaterial({
-      size: 0.6,
-      vertexColors: true,
-      transparent: true,
-      opacity: 0.6,
-      sizeAttenuation: true,
-      depthWrite: false,
+      size: 0.6, vertexColors: true, transparent: true,
+      opacity: 0.6, sizeAttenuation: true, depthWrite: false,
     });
     const points = new THREE.Points(geom, mat);
     this.root.add(points);
     this.kuiperBelt = points;
+  }
+
+  _buildHabitableZone() {
+    const hz = createHabitableZone();
+    this.root.add(hz);
+  }
+
+  _buildComets() {
+    for (const c of COMETS) {
+      const { group, orbitLine } = createComet(c);
+      this.root.add(group);
+      this.root.add(orbitLine);
+      this.pickables.push(group);
+      const label = createLabel(c.name, 1.5);
+      group.add(label);
+      this.comets.push({ group, data: c });
+    }
+  }
+
+  _buildSpacecraft() {
+    for (const s of SPACECRAFT) {
+      const group = createSpacecraft(s);
+      this.root.add(group);
+      this.pickables.push(group);
+      const label = createLabel(s.name, 1.2);
+      group.add(label);
+      this.spacecraft.push({ group, data: s });
+    }
+  }
+
+  _buildLagrangePoints() {
+    this.lagrangeGroup = createLagrangePoints();
+    this.root.add(this.lagrangeGroup);
+    for (const { marker } of this.lagrangeGroup.userData.lagrangeMarkers) {
+      this.pickables.push(marker);
+      const label = createLabel(marker.userData.id, 1.2);
+      marker.add(label);
+    }
   }
 
   update(daysSinceJ2000, dt, elapsed) {
@@ -187,18 +219,28 @@ export class SolarSystemMode {
     if (sunGrid) sunGrid.position.copy(this.sun.position);
 
     for (const sys of this.moonSystems) {
-      const planetPos = sys.planetGroup.position;
       for (const m of sys.moons) {
         const moonAngle = (daysSinceJ2000 / m.info.period) * Math.PI * 2 + m.phase;
         m.wrap.rotation.y = moonAngle;
       }
     }
 
-    if (this.asteroidBelt) {
-      this.asteroidBelt.rotation.y += dt * 0.02;
+    if (this.asteroidBelt) this.asteroidBelt.rotation.y += dt * 0.02;
+    if (this.kuiperBelt) this.kuiperBelt.rotation.y += dt * 0.003;
+
+    for (const c of this.comets) {
+      updatePlanetPosition(c.group, c.data, daysSinceJ2000);
+      updateCometTail(c.group);
+      const grid = c.group.userData.gravityGrid;
+      if (grid) grid.position.copy(c.group.position);
     }
-    if (this.kuiperBelt) {
-      this.kuiperBelt.rotation.y += dt * 0.003;
+
+    for (const s of this.spacecraft) {
+      updateSpacecraft(s.group, s.data, daysSinceJ2000, dt);
+    }
+
+    if (this.lagrangeGroup && this.earthGroup) {
+      updateLagrangePoints(this.lagrangeGroup, this.earthGroup.position);
     }
   }
 
@@ -208,9 +250,7 @@ export class SolarSystemMode {
     return this.gravityVisible;
   }
 
-  setVisible(v) {
-    this.root.visible = v;
-  }
+  setVisible(v) { this.root.visible = v; }
 
   reset() {
     this.gravityVisible = false;
