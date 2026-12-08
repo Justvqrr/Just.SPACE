@@ -1,1 +1,219 @@
+import * as THREE from 'three';
+import { createSun, updateSun } from '../bodies/sun.js';
+import { createPlanet, updatePlanetPosition, createMoon } from '../bodies/planet.js';
+import { createOrbitLine } from '../bodies/orbit.js';
+import { attachGravityGrid, setGravityVisible } from '../bodies/gravity-grid.js';
+import { createLabel } from '../ui/labels.js';
+import { PLANETS, DWARF_PLANETS, ASTEROID_BELT, KUIPER_BELT } from '../data/planets.js';
+import { MOON_DATA } from '../config.js';
+import { CONFIG } from '../config.js';
 
+export class SolarSystemMode {
+  constructor(scene) {
+    this.scene = scene;
+    this.root = new THREE.Group();
+    this.root.name = 'solar-system';
+    this.pickables = [];
+    this.planetGroups = [];
+    this.moonSystems = [];
+    this.gravityVisible = false;
+    this.sun = null;
+    this.asteroidBelt = null;
+    this.kuiperBelt = null;
+    this.asteroidDummy = new THREE.Object3D();
+    this.moonDummy = new THREE.Object3D();
+  }
+
+  build() {
+    this.scene.add(this.root);
+    this._buildSun();
+    this._buildPlanets();
+    this._buildDwarfPlanets();
+    this._buildAsteroidBelt();
+    this._buildKuiperBelt();
+  }
+
+  _buildSun() {
+    this.sun = createSun();
+    this.sun.position.set(0, 0, 0);
+    this.root.add(this.sun);
+    this.pickables.push(this.sun);
+    const label = createLabel('GÜNEŞ', CONFIG.SUN_RADIUS + 1.5);
+    this.sun.add(label);
+    const grid = attachGravityGrid(this.sun, 333000);
+    this.root.add(grid);
+  }
+
+  _buildPlanets() {
+    for (const p of PLANETS) {
+      this._spawnBody(p, false);
+    }
+  }
+
+  _buildDwarfPlanets() {
+    for (const p of DWARF_PLANETS) {
+      this._spawnBody(p, true);
+    }
+  }
+
+  _spawnBody(p, isDwarf) {
+    const { group, mesh, displayRadius } = createPlanet(p, isDwarf);
+    this.root.add(group);
+
+    const orbit = createOrbitLine(p, {
+      color: isDwarf ? 0x5a4a6a : CONFIG.COLOR_ORBIT,
+      opacity: isDwarf ? 0.18 : 0.28,
+    });
+    this.root.add(orbit);
+
+    const label = createLabel(p.name, displayRadius + 0.6);
+    mesh.add(label);
+
+    const grid = attachGravityGrid(group, p.mass);
+    this.root.add(grid);
+
+    this.pickables.push(mesh);
+    this.planetGroups.push({ group, data: p, isDwarf, orbit });
+
+    if (MOON_DATA[p.id]) {
+      const moonSystem = { planetGroup: group, moons: [] };
+      for (const m of MOON_DATA[p.id]) {
+        const moonInfo = createMoon(m, displayRadius);
+        const moonWrap = new THREE.Group();
+        moonWrap.add(moonInfo.mesh);
+        moonInfo.mesh.position.x = moonInfo.orbitRadius;
+        const moonOrbitGeom = new THREE.RingGeometry(moonInfo.orbitRadius - 0.005, moonInfo.orbitRadius + 0.005, 64);
+        const moonOrbitMat = new THREE.MeshBasicMaterial({
+          color: 0x445566,
+          transparent: true,
+          opacity: 0.3,
+          side: THREE.DoubleSide,
+          depthWrite: false,
+        });
+        const moonOrbitMesh = new THREE.Mesh(moonOrbitGeom, moonOrbitMat);
+        moonOrbitMesh.rotation.x = -Math.PI / 2;
+        moonOrbitMesh.position.y = 0.02;
+        moonWrap.add(moonOrbitMesh);
+        group.add(moonWrap);
+        moonSystem.moons.push({ wrap: moonWrap, info: moonInfo, phase: Math.random() * Math.PI * 2 });
+      }
+      this.moonSystems.push(moonSystem);
+    }
+  }
+
+  _buildAsteroidBelt() {
+    const count = CONFIG.ASTEROID_COUNT;
+    const geom = new THREE.IcosahedronGeometry(0.08, 0);
+    const mat = new THREE.MeshStandardMaterial({
+      color: 0x887766,
+      roughness: 1.0,
+      metalness: 0.1,
+      flatShading: true,
+    });
+    const inst = new THREE.InstancedMesh(geom, mat, count);
+    inst.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    inst.frustumCulled = false;
+
+    const s = CONFIG.AU_TO_UNITS;
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const r = (ASTEROID_BELT.innerRadius + Math.random() * (ASTEROID_BELT.outerRadius - ASTEROID_BELT.innerRadius)) * s;
+      const y = (Math.random() - 0.5) * ASTEROID_BELT.thickness * s * 0.5;
+      this.asteroidDummy.position.set(
+        Math.cos(angle) * r,
+        y,
+        Math.sin(angle) * r
+      );
+      this.asteroidDummy.rotation.set(
+        Math.random() * Math.PI,
+        Math.random() * Math.PI,
+        Math.random() * Math.PI
+      );
+      const sc = 0.3 + Math.random() * 1.5;
+      this.asteroidDummy.scale.set(sc, sc, sc);
+      this.asteroidDummy.updateMatrix();
+      inst.setMatrixAt(i, this.asteroidDummy.matrix);
+    }
+    inst.instanceMatrix.needsUpdate = true;
+    this.root.add(inst);
+    this.asteroidBelt = inst;
+  }
+
+  _buildKuiperBelt() {
+    const count = CONFIG.KUIPER_COUNT;
+    const positions = new Float32Array(count * 3);
+    const colors = new Float32Array(count * 3);
+    const color = new THREE.Color();
+    const s = CONFIG.AU_TO_UNITS;
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const r = (KUIPER_BELT.innerRadius + Math.random() * (KUIPER_BELT.outerRadius - KUIPER_BELT.innerRadius)) * s;
+      const y = (Math.random() - 0.5) * KUIPER_BELT.thickness * s * 0.5;
+      positions[i * 3] = Math.cos(angle) * r;
+      positions[i * 3 + 1] = y;
+      positions[i * 3 + 2] = Math.sin(angle) * r;
+      const t = 0.4 + Math.random() * 0.6;
+      color.setRGB(t * 0.7, t * 0.75, t * 0.85);
+      colors[i * 3] = color.r;
+      colors[i * 3 + 1] = color.g;
+      colors[i * 3 + 2] = color.b;
+    }
+    const geom = new THREE.BufferGeometry();
+    geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+    const mat = new THREE.PointsMaterial({
+      size: 0.6,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.6,
+      sizeAttenuation: true,
+      depthWrite: false,
+    });
+    const points = new THREE.Points(geom, mat);
+    this.root.add(points);
+    this.kuiperBelt = points;
+  }
+
+  update(daysSinceJ2000, dt, elapsed) {
+    updateSun(this.sun, elapsed);
+
+    for (const p of this.planetGroups) {
+      updatePlanetPosition(p.group, p.data, daysSinceJ2000);
+      const grid = p.group.userData.gravityGrid;
+      if (grid) grid.position.copy(p.group.position);
+    }
+
+    const sunGrid = this.sun.userData.gravityGrid;
+    if (sunGrid) sunGrid.position.copy(this.sun.position);
+
+    for (const sys of this.moonSystems) {
+      const planetPos = sys.planetGroup.position;
+      for (const m of sys.moons) {
+        const moonAngle = (daysSinceJ2000 / m.info.period) * Math.PI * 2 + m.phase;
+        m.wrap.rotation.y = moonAngle;
+      }
+    }
+
+    if (this.asteroidBelt) {
+      this.asteroidBelt.rotation.y += dt * 0.02;
+    }
+    if (this.kuiperBelt) {
+      this.kuiperBelt.rotation.y += dt * 0.003;
+    }
+  }
+
+  toggleGravity() {
+    this.gravityVisible = !this.gravityVisible;
+    setGravityVisible(this.root, this.gravityVisible);
+    return this.gravityVisible;
+  }
+
+  setVisible(v) {
+    this.root.visible = v;
+  }
+
+  reset() {
+    this.gravityVisible = false;
+    setGravityVisible(this.root, false);
+  }
+}
