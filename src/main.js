@@ -5,17 +5,55 @@ import { createRenderer, createComposer } from './core/renderer.js';
 import { SimClock } from './core/clock.js';
 import { setupInput } from './core/input.js';
 
-import { ModeManager } from './modes/mode-manager.js';
 import { SolarSystemMode } from './modes/solar-system.js';
 import { MilkyWayMode } from './modes/milky-way.js';
 import { GalaxyMapMode } from './modes/galaxy-map.js';
 import { UniverseMapMode } from './modes/universe-map.js';
 
 import { setupModeSwitcher } from './ui/mode-switcher.js';
-import { setupHUD } from './ui/hud.js';
-import { setupControls } from './ui/controls.js';
+import { setupHUD, setupControls } from './ui/hud.js';
 import { createLabelRenderer } from './ui/labels.js';
 import { setupInfoPanel } from './ui/info-panel.js';
+
+class ModeManager {
+  constructor() {
+    this.modes = {};
+    this.current = null;
+    this.onChange = null;
+  }
+  register(name, mode) {
+    this.modes[name] = mode;
+  }
+  setChangeCallback(fn) {
+    this.onChange = fn;
+  }
+  switchTo(name) {
+    if (!this.modes[name] || this.current === name) return false;
+    if (this.current && this.modes[this.current]) {
+      this.modes[this.current].setVisible(false);
+    }
+    this.current = name;
+    this.modes[name].setVisible(true);
+    if (this.onChange) this.onChange(name, this.modes[name]);
+    return true;
+  }
+  update(daysSinceJ2000, dt, elapsed) {
+    const mode = this.modes[this.current];
+    if (mode && mode.update) mode.update(daysSinceJ2000, dt, elapsed);
+  }
+  getPickables() {
+    const mode = this.modes[this.current];
+    return (mode && mode.pickables) || [];
+  }
+  toggleGravity() {
+    const mode = this.modes[this.current];
+    if (mode && mode.toggleGravity) return mode.toggleGravity();
+    return false;
+  }
+  reset() {
+    Object.values(this.modes).forEach(m => { if (m.reset) m.reset(); });
+  }
+}
 
 const stage = document.getElementById('stage');
 const loader = document.getElementById('loader');
@@ -36,7 +74,7 @@ const modeTitles = {
 };
 
 const modeHints = {
-  'solar-system': 'Gezegen seç · Sürükle: döndür · Tekerlek: zoom',
+  'solar-system': 'Gezegen seç · Kuyruklu yıldızları izle · Lagrange noktalarını gör',
   'milky-way': 'Yıldızlara tıkla · Ötegezegen sistemlerini keşfet',
   'galaxy-map': 'Galaksilere tıkla · Kümeleri ve boşlukları gör',
   'universe-map': 'Kozmik ağı keşfet · Kuazarları incele',
@@ -50,22 +88,24 @@ const modeCameraConfigs = {
 };
 
 function updateLoaderProgress(percent) {
-  loaderBar.style.width = percent + '%';
-  loaderPercent.textContent = String(Math.round(percent)).padStart(2, '0');
+  if (loaderBar) loaderBar.style.width = Math.max(0, Math.min(100, percent)) + '%';
+  if (loaderPercent) loaderPercent.textContent = String(Math.round(percent)).padStart(2, '0');
 }
 
 function updateLoaderTask(text) {
-  loaderTask.textContent = text;
+  if (loaderTask) loaderTask.textContent = text;
 }
 
 async function runLoader() {
   const steps = [
     { text: 'Uzay-zaman dokusu başlatılıyor', work: initRenderer },
     { text: 'Yıldız alanı oluşturuluyor', work: initStarfield },
-    { text: 'Güneş sistemi modu derleniyor', work: initSolarSystem },
+    { text: 'Güneş sistemi derleniyor', work: initSolarSystem },
     { text: 'Gezegen yörüngeleri hesaplanıyor', work: null },
-    { text: 'Asteroid kuşağı fırlatılıyor', work: null },
-    { text: 'Kuiper kuşağı serpiştiriliyor', work: null },
+    { text: 'Asteroit kuşağı fırlatılıyor', work: null },
+    { text: 'Kuiper kuşağı yerleştiriliyor', work: null },
+    { text: 'Kuyruklu yıldızlar yükleniyor', work: null },
+    { text: 'Uzay araçları konumlandırılıyor', work: null },
     { text: 'Samanyolu modu işleniyor', work: initMilkyWay },
     { text: 'Galaksi haritası dokunuyor', work: initGalaxyMap },
     { text: 'Evren ağı kuruluyor', work: initUniverseMap },
@@ -78,18 +118,18 @@ async function runLoader() {
     const step = steps[i];
     updateLoaderTask(step.text);
     updateLoaderProgress((i / total) * 100);
-    await sleep(140);
+    await sleep(130);
     if (step.work) {
       try {
         await step.work();
       } catch (e) {
-        console.error(e);
+        console.error('Step failed:', step.text, e);
       }
     }
   }
   updateLoaderTask('Sistem hazır');
   updateLoaderProgress(100);
-  await sleep(400);
+  await sleep(500);
   loader.classList.add('loader-out');
   await sleep(500);
   loader.style.display = 'none';
@@ -235,5 +275,5 @@ function animate(now) {
 
 runLoader().catch(err => {
   console.error(err);
-  updateLoaderTask('Hata: ' + (err.message || 'Bilinmeyen hata'));
+  updateLoaderTask('HATA // ' + (err.message || 'bilinmeyen hata').slice(0, 60));
 });
