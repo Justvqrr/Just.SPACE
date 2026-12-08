@@ -11,27 +11,19 @@
 <link rel="stylesheet" href="styles/main.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='30' fill='none' stroke='%2300f0ff' stroke-width='3'/%3E%3Ccircle cx='50' cy='50' r='6' fill='%23ff00c8'/%3E%3C/svg%3E">
 <script>
-  window.addEventListener('error', function (e) {
-    var task = document.getElementById('loader-task');
-    var pct = document.getElementById('loader-percent');
-    var bar = document.getElementById('loader-bar');
-    var app = document.getElementById('app');
-    if (!task || (app && app.classList.contains('app-in'))) return;
-    task.textContent = 'HATA // ' + String(e.message || 'bilinmeyen').slice(0, 80);
-    task.style.color = '#ff3366';
-    if (bar) bar.style.background = '#ff3366';
-    if (pct) { pct.textContent = '!!'; pct.style.color = '#ff3366'; }
-  });
-  setTimeout(function () {
-    var task = document.getElementById('loader-task');
-    var app = document.getElementById('app');
-    var loader = document.getElementById('loader');
-    if (!task || !loader || (app && app.classList.contains('app-in'))) return;
-    if (!loader.classList.contains('loader-out')) {
-      task.textContent = 'DERLEME TAKILDI // Konsolu kontrol edin (F12)';
-      task.style.color = '#ff3366';
-    }
-  }, 12000);
+window.addEventListener('error', function(e){
+  var t=document.getElementById('loader-task'),p=document.getElementById('loader-percent'),b=document.getElementById('loader-bar'),a=document.getElementById('app');
+  if(!t||(a&&a.classList.contains('app-in')))return;
+  t.textContent='HATA // '+String(e.message||'bilinmeyen').slice(0,80);
+  t.style.color='#ff3366';
+  if(b)b.style.background='#ff3366';
+  if(p){p.textContent='!!';p.style.color='#ff3366';}
+});
+setTimeout(function(){
+  var t=document.getElementById('loader-task'),a=document.getElementById('app'),l=document.getElementById('loader');
+  if(!t||!l||(a&&a.classList.contains('app-in')))return;
+  if(!l.classList.contains('loader-out')){t.textContent='DERLEME TAKILDI // Konsolu kontrol edin (F12)';t.style.color='#ff3366';}
+},12000);
 </script>
 <script type="importmap">
 {
@@ -55,19 +47,13 @@
         <circle cx="100" cy="100" r="45" fill="none" stroke="currentColor" stroke-width="1" opacity="0.6" class="loader-ring loader-ring-3"/>
         <circle cx="100" cy="100" r="14" fill="none" stroke="currentColor" stroke-width="2" class="loader-core"/>
         <circle cx="100" cy="100" r="4" fill="currentColor" class="loader-dot"/>
-        <line x1="100" y1="15" x2="100" y2="185" stroke="currentColor" stroke-width="0.3" opacity="0.25"/>
-        <line x1="15" y1="100" x2="185" y2="100" stroke="currentColor" stroke-width="0.3" opacity="0.25"/>
-        <circle cx="100" cy="15" r="2" fill="currentColor"/>
-        <circle cx="185" cy="100" r="2" fill="currentColor"/>
-        <circle cx="100" cy="185" r="2" fill="currentColor"/>
-        <circle cx="15" cy="100" r="2" fill="currentColor"/>
       </svg>
       <div class="loader-orbit loader-orbit-1"></div>
       <div class="loader-orbit loader-orbit-2"></div>
     </div>
     <div class="loader-brand">
       <div class="loader-brand-main">JUST<span class="loader-brand-dot">.</span>SPACE</div>
-      <div class="loader-brand-sub">PLANETARY OBSERVATORY</div>
+      <div class="loader-brand-sub">The SPACE System.</div>
     </div>
     <div class="loader-task-container">
       <div class="loader-task-line">
@@ -83,9 +69,9 @@
       <div class="loader-percentage"><span id="loader-percent">00</span><span class="loader-percent-sign">%</span></div>
     </div>
     <div class="loader-footer">
-      <span>J2000 ORBITAL ELEMENTS</span>
+      <span>J2000 ELEMENTS</span>
       <span class="loader-footer-sep">◇</span>
-      <span>PROCEDURAL TEXTURES</span>
+      <span>PROCEDURAL SURFACE</span>
       <span class="loader-footer-sep">◇</span>
       <span>EPHEMERIS SYNC</span>
     </div>
@@ -96,21 +82,44 @@
 
 <div id="stars-bg" class="stars-bg"></div>
 
+<div id="scope-banner" class="scope-banner" aria-live="polite">
+  <div class="scope-banner-line"></div>
+  <div class="scope-banner-text" id="scope-banner-text">GÜNEŞ SİSTEMİ</div>
+  <div class="scope-banner-scale" id="scope-banner-scale">10⁹ — 10¹³ m</div>
+</div>
+
 <header class="hud hud-tl">
   <div class="hud-brand">
     <span class="brand-mark">◉</span>
     <span class="brand-text">JUST<span class="accent">.</span>SPACE</span>
+    <button class="help-icon" id="help-icon" type="button" title="Kontroller">
+      <svg viewBox="0 0 24 24" width="16" height="16">
+        <circle cx="12" cy="12" r="10" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M9.5 9 Q9.5 6.5 12 6.5 Q14.5 6.5 14.5 8.8 Q14.5 10.5 12.5 11.5 Q12 11.8 12 13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="12" cy="16.5" r="1" fill="currentColor"/>
+      </svg>
+    </button>
+    <button class="help-icon" id="settings-icon" type="button" title="Ayarlar">
+      <svg viewBox="0 0 24 24" width="16" height="16">
+        <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="1.5"/>
+        <path d="M12 2 L12 5 M12 19 L12 22 M2 12 L5 12 M19 12 L22 12 M4.5 4.5 L6.5 6.5 M17.5 17.5 L19.5 19.5 M4.5 19.5 L6.5 17.5 M17.5 6.5 L19.5 4.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+      </svg>
+    </button>
   </div>
-  <div class="hud-sub"><span class="hud-blink">▮</span> PLANETARY OBSERVATORY</div>
+  <div class="hud-sub"><span class="hud-blink">▮</span> THE SPACE SYSTEM</div>
 </header>
 
 <div class="hud hud-tr">
   <div class="readout readout-date">
     <div class="readout-label">EPOCH</div>
-    <div class="readout-value" id="readout-date">2000 OCA 01</div>
+    <div class="readout-value" id="readout-date">--</div>
   </div>
   <div class="readout">
-    <div class="readout-label">TIME FLOW</div>
+    <div class="readout-label">TIME</div>
+    <div class="readout-value" id="readout-clock">--:--:--</div>
+  </div>
+  <div class="readout">
+    <div class="readout-label">FLOW</div>
     <div class="readout-value" id="readout-speed">1×</div>
   </div>
   <div class="readout">
@@ -118,11 +127,6 @@
     <div class="readout-value" id="readout-fps">--</div>
   </div>
 </div>
-
-<footer class="hud hud-bl">
-  <div class="mode-label" id="mode-label">SCOPE // SOLAR SYSTEM</div>
-  <div class="mode-hint" id="mode-hint">Gezegen seç · Sürükle: döndür · Tekerlek: zoom</div>
-</footer>
 
 <aside class="hud hud-br">
   <div class="ctrl-block">
@@ -155,34 +159,76 @@
       <button id="mode-close" class="mode-close" type="button">✕</button>
     </div>
     <div class="mode-grid">
-      <button class="mode-card" data-mode="solar-system">
+      <button class="mode-card" data-mode="solar-system" style="--d:0s">
         <div class="mode-card-tag">SCOPE 01</div>
         <div class="mode-card-title">GÜNEŞ SİSTEMİ</div>
         <div class="mode-card-desc">Gezegenler, uydular, cüce gezegenler, asteroit kuşağı</div>
         <div class="mode-card-scale">10⁹ — 10¹³ m</div>
         <div class="mode-card-bar"><span style="width:100%"></span></div>
       </button>
-      <button class="mode-card" data-mode="milky-way">
+      <button class="mode-card" data-mode="milky-way" style="--d:0.08s">
         <div class="mode-card-tag">SCOPE 02</div>
-        <div class="mode-card-title">SAMANYOLU İÇİ</div>
-        <div class="mode-card-desc">Yıldızlar, yıldız sistemleri, ötegezegenler</div>
+        <div class="mode-card-title">SAMANYOLU</div>
+        <div class="mode-card-desc">Yıldızlar, sistemler, ötegezegenler</div>
         <div class="mode-card-scale">10¹³ — 10¹⁷ m</div>
         <div class="mode-card-bar"><span style="width:75%"></span></div>
       </button>
-      <button class="mode-card" data-mode="galaxy-map">
+      <button class="mode-card" data-mode="galaxy-map" style="--d:0.16s">
         <div class="mode-card-tag">SCOPE 03</div>
         <div class="mode-card-title">GALAKSİ HARİTASI</div>
-        <div class="mode-card-desc">Galaksiler, kümeler, süperkümeler, boşluklar</div>
+        <div class="mode-card-desc">Galaksiler, kümeler, süperkümeler</div>
         <div class="mode-card-scale">10¹⁷ — 10²³ m</div>
         <div class="mode-card-bar"><span style="width:50%"></span></div>
       </button>
-      <button class="mode-card" data-mode="universe-map">
+      <button class="mode-card" data-mode="universe-map" style="--d:0.24s">
         <div class="mode-card-tag">SCOPE 04</div>
         <div class="mode-card-title">EVREN HARİTASI</div>
         <div class="mode-card-desc">Kozmik ağ, filamentler, gözlemlenebilir evren</div>
         <div class="mode-card-scale">10²³ — 10²⁷ m</div>
         <div class="mode-card-bar"><span style="width:25%"></span></div>
       </button>
+    </div>
+  </div>
+</div>
+
+<div id="tutorial" class="tutorial" hidden>
+  <div class="tutorial-inner">
+    <div class="tutorial-header">
+      <span class="accent">CONTROL</span> ORIENTATION
+      <button id="tutorial-close" class="tutorial-close" type="button">✕</button>
+    </div>
+    <div class="tutorial-sub">Sisteme hoş geldin. Kontroller aşağıdaki gibi.</div>
+    <div class="tutorial-body" id="tutorial-body"></div>
+    <div class="tutorial-footer">
+      <button class="cyber-btn" id="tutorial-ok" type="button">ANLADIM</button>
+    </div>
+  </div>
+</div>
+
+<div id="settings" class="settings" hidden>
+  <div class="settings-inner">
+    <div class="settings-header">
+      <span class="accent">SYSTEM</span> CONFIG
+      <button id="settings-close" class="settings-close" type="button">✕</button>
+    </div>
+    <div class="settings-body">
+      <div class="settings-group">
+        <div class="settings-title">GÖRÜNTÜ</div>
+        <label class="settings-row"><span>Bloom yoğunluğu</span><input type="range" id="set-bloom" min="0" max="3" step="0.1" value="1.1"></label>
+        <label class="settings-row"><span>Etiketler</span><input type="checkbox" id="set-labels" checked></label>
+        <label class="settings-row"><span>Yörünge çizgileri</span><input type="checkbox" id="set-orbits" checked></label>
+        <label class="settings-row"><span>Kütleçekim ızgarası varsayılan</span><input type="checkbox" id="set-gravity"></label>
+      </div>
+      <div class="settings-group">
+        <div class="settings-title">SİMÜLASYON</div>
+        <label class="settings-row"><span>Asteroit sayısı</span><span class="settings-value" id="set-asteroids-val">12000</span></label>
+        <label class="settings-row"><span>Kuiper sayısı</span><span class="settings-value" id="set-kuiper-val">4000</span></label>
+        <label class="settings-row"><span>Yıldız alanı</span><span class="settings-value" id="set-stars-val">6000</span></label>
+      </div>
+      <div class="settings-group">
+        <div class="settings-title">AKSİYON</div>
+        <button class="cyber-btn cyber-btn-wide" id="set-defaults" type="button">VARSAYILANA DÖN</button>
+      </div>
     </div>
   </div>
 </div>
