@@ -2,6 +2,7 @@ const MONTHS = ['OCA', 'ŞUB', 'MAR', 'NİS', 'MAY', 'HAZ', 'TEM', 'AĞU', 'EYL'
 
 export function setupHUD(clock) {
   const dateEl = document.getElementById('readout-date');
+  const clockEl = document.getElementById('readout-clock');
   const speedEl = document.getElementById('readout-speed');
   const fpsEl = document.getElementById('readout-fps');
   const timeSlider = document.getElementById('time-slider');
@@ -11,7 +12,7 @@ export function setupHUD(clock) {
   let fpsCount = 0;
 
   timeSlider.addEventListener('input', e => {
-    clock.speedIndex = Number(e.target.value);
+    clock.setSpeedIndex(Number(e.target.value));
     updateSpeedLabel();
   });
 
@@ -20,14 +21,15 @@ export function setupHUD(clock) {
     speedEl.textContent = label;
     timeVal.textContent = label;
   }
-
   updateSpeedLabel();
+
+  const pad = n => String(n).padStart(2, '0');
 
   return {
     update(fps) {
       const d = clock.getDate();
       dateEl.textContent = `${d.day} ${MONTHS[d.month - 1] || '?'} ${d.year}`;
-
+      clockEl.textContent = `${pad(d.hours)}:${pad(d.minutes)}:${pad(d.seconds)}`;
       fpsAcc += fps;
       fpsCount++;
       if (fpsCount >= 10) {
@@ -37,6 +39,10 @@ export function setupHUD(clock) {
       }
     },
     refreshSpeed: updateSpeedLabel,
+    syncSlider() {
+      timeSlider.value = clock.speedIndex;
+      updateSpeedLabel();
+    },
   };
 }
 
