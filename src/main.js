@@ -81,7 +81,9 @@ let modeManager, hud, infoPanel, scopeBanner, settingsUI, tutorialUI;
 let labelsVisible = true;
 let orbitsVisible = true;
 let scopeByZoom = true;
+let lastScopeSwitch = 0;
 let lastScopeCheck = 0;
+let isResetting = false;
 
 const modeTitles = {
   'solar-system': 'SCOPE // SOLAR SYSTEM',
@@ -91,10 +93,10 @@ const modeTitles = {
 };
 
 const modeCameraConfigs = {
-  'solar-system': { pos: [80, 100, 180], target: [0, 0, 0], max: 3000 },
-  'milky-way': { pos: [0, 300, 600], target: [0, 0, 0], max: 5000 },
-  'galaxy-map': { pos: [0, 800, 2000], target: [0, 0, 0], max: 8000 },
-  'universe-map': { pos: [0, 1500, 4000], target: [0, 0, 0], max: 12000 },
+  'solar-system': { pos: [80, 100, 180], target: [0, 0, 0], max: 6000 },
+  'milky-way': { pos: [0, 1500, 2500], target: [0, 0, 0], max: 20000 },
+  'galaxy-map': { pos: [0, 4000, 8000], target: [0, 0, 0], max: 80000 },
+  'universe-map': { pos: [0, 10000, 20000], target: [0, 0, 0], max: 200000 },
 };
 
 function updateLoaderProgress(percent) {
@@ -189,6 +191,27 @@ async function initUniverseMap() {
   await sleep(20);
 }
 
+function animateCameraTo(pos, target, duration = 1000) {
+  return new Promise(resolve => {
+    controls.enabled = false;
+    const startPos = camera.position.clone();
+    const startTarget = controls.target.clone();
+    const endPos = new THREE.Vector3(...pos);
+    const endTarget = new THREE.Vector3(...target);
+    const startTime = performance.now();
+    const animate = () => {
+      const t = Math.min(1, (performance.now() - startTime) / duration);
+      const eased = 1 - Math.pow(1 - t, 3);
+      camera.position.lerpVectors(startPos, endPos, eased);
+      controls.target.lerpVectors(startTarget, endTarget, eased);
+      controls.update();
+      if (t < 1) requestAnimationFrame(animate);
+      else { controls.enabled = true; resolve(); }
+    };
+    animate();
+  });
+}
+
 async function initUI() {
   hud = setupHUD(clock);
   infoPanel = setupInfoPanel();
@@ -198,14 +221,9 @@ async function initUI() {
 
   modeManager.setChangeCallback((name) => {
     modeManager.hideAllLabels();
-    const modeLabel = document.getElementById('mode-label');
-    if (modeLabel) modeLabel.textContent = modeTitles[name] || '';
     const cfg = modeCameraConfigs[name];
-    if (cfg && !scopeByZoom) {
-      camera.position.set(...cfg.pos);
-      controls.target.set(...cfg.target);
-      controls.maxDistance = cfg.max;
-      controls.update();
+    if (cfg) {
+      if (controls) controls.maxDistance = cfg.max;
     }
     infoPanel.hide();
     if (name !== 'solar-system') {
@@ -215,27 +233,48 @@ async function initUI() {
   });
 
   setupModeSwitcher(name => {
+    if (isResetting) return;
     scopeByZoom = false;
+    const solar = modeManager.modes['solar-system'];
+    if (solar && solar.currentInterior) solar.exitInterior();
     modeManager.switchTo(name);
     scopeBanner.show(name);
-    setTimeout(() => { scopeByZoom = true; }, 500);
+    lastScopeSwitch = performance.now();
+    const cfg = modeCameraConfigs[name];
+    if (cfg) {
+      animateCameraTo(cfg.pos, cfg.target, 1200).then(() => {
+        scopeByZoom = true;
+      });
+    } else {
+      setTimeout(() => { scopeByZoom = true; }, 500);
+    }
   });
 
   setupControls(clock, {
     toggleGravity: () => modeManager.toggleGravity(),
+    isResetting: () => isResetting,
     reset: async () => {
+      if (isResetting) return;
+      isResetting = true;
       scopeByZoom = false;
       const solar = modeManager.modes['solar-system'];
       if (solar && solar.exitInterior) solar.exitInterior();
       modeManager.switchTo('solar-system');
-      scopeBanner.show('solar-system');
       const cfg = modeCameraConfigs['solar-system'];
-      controls.maxDistance = cfg.max;
-      await animateCameraTo(cfg.pos, cfg.target, 1400);
-      clock.reset();
+      if (cfg) {
+        controls.maxDistance = cfg.max;
+        await animateCameraTo(cfg.pos, cfg.target, 1200);
+      }
+      await clock.rewindToNow(1000);
+      clock.paused = false;
+      clock.speedIndex = CONFIG.REALTIME_SPEED_INDEX;
+      clock.realtime = true;
       hud.syncSlider();
       infoPanel.hide();
-      setTimeout(() => { scopeByZoom = true; }, 200);
+      scopeBanner.show('solar-system');
+      lastScopeSwitch = performance.now();
+      isResetting = false;
+      scopeByZoom = true;
     },
   });
 
@@ -245,16 +284,29 @@ async function initUI() {
       return;
     }
     if (modeManager.current === 'solar-system') {
+      const solar = modeManager.modes['solar-system'];
+      if (solar && solar.currentInterior && solar.interiorJustOpened) return;
+      if (solar && solar.currentInterior) {
+        const targetPlanet = solar.interiorTargetPlanet;
+        if (targetPlanet === obj) {
+          solar.exitInterior();
+          const wp = new THREE.Vector3();
+          obj.getWorldPosition(wp);
+          animateCameraTo([wp.x + 20, wp.y + 15, wp.z + 20], [wp.x, wp.y, wp.z], 800);
+          return;
+        }
+        solar.exitInterior();
+      }
       if (obj.userData && (obj.userData.kind === 'planet' || obj.userData.kind === 'dwarf')) {
-        const solar = modeManager.modes['solar-system'];
-        solar.enterInterior(obj);
+        const interior = solar.enterInterior(obj);
         const wp = new THREE.Vector3();
         obj.getWorldPosition(wp);
-        const offset = obj.userData.displayRadius ? obj.userData.displayRadius * 4.5 : 4;
+        const displayRadius = obj.userData.displayRadius || 1;
+        const dist = Math.max(displayRadius * 6, 8);
         animateCameraTo(
-          [wp.x + offset, wp.y + offset * 0.6, wp.z + offset],
+          [wp.x + dist, wp.y + dist * 0.7, wp.z + dist],
           [wp.x, wp.y, wp.z],
-          1200
+          1000
         );
         if (obj.userData.info) infoPanel.show(obj.userData.info);
         return;
@@ -271,59 +323,57 @@ async function initUI() {
     setOrbits: (v) => {
       orbitsVisible = v;
       const solar = modeManager.modes['solar-system'];
-      if (solar) {
-        solar.root.traverse(obj => {
-          if (obj.material && obj.material.isLineBasicMaterial && obj.geometry && obj.geometry.attributes.position && obj.geometry.attributes.position.count > 10) {
-            obj.visible = v;
-          }
-        });
-      }
+      if (solar && solar.setOrbitsVisible) solar.setOrbitsVisible(v);
     },
     setGravityDefault: (v) => {
       const solar = modeManager.modes['solar-system'];
-      if (solar && solar.gravityVisible !== v) solar.toggleGravity();
+      if (solar && solar.setGravity) solar.setGravity(v);
       const btn = document.getElementById('btn-gravity');
       if (btn) btn.classList.toggle('active', v);
     },
   });
 
   window.addEventListener('resize', onResize);
-}
-
-function animateCameraTo(pos, target, duration = 1000) {
-  return new Promise(resolve => {
-    const startPos = camera.position.clone();
-    const startTarget = controls.target.clone();
-    const endPos = new THREE.Vector3(...pos);
-    const endTarget = new THREE.Vector3(...target);
-    const startTime = performance.now();
-    const animate = () => {
-      const t = Math.min(1, (performance.now() - startTime) / duration);
-      const eased = 1 - Math.pow(1 - t, 3);
-      camera.position.lerpVectors(startPos, endPos, eased);
-      controls.target.lerpVectors(startTarget, endTarget, eased);
-      controls.update();
-      if (t < 1) requestAnimationFrame(animate);
-      else resolve();
-    };
-    animate();
+  window.addEventListener('keydown', e => {
+    if (e.key === 'Escape') {
+      const solar = modeManager.modes['solar-system'];
+      if (solar && solar.currentInterior) {
+        solar.exitInterior();
+        const cfg = modeCameraConfigs['solar-system'];
+        animateCameraTo(cfg.pos, cfg.target, 1000);
+      }
+    }
   });
 }
 
 function checkScopeByZoom() {
-  if (!scopeByZoom) return;
+  if (!scopeByZoom || isResetting) return;
+  if (performance.now() - lastScopeSwitch < CONFIG.SCOPE_COOLDOWN_MS) return;
   const solar = modeManager.modes['solar-system'];
   if (solar && solar.currentInterior) return;
+
   const dist = camera.position.length();
   const T = CONFIG.SCOPE_THRESHOLDS;
-  let scope;
-  if (dist < T.SOLAR_MAX) scope = 'solar-system';
-  else if (dist < T.MILKY_MAX) scope = 'milky-way';
-  else if (dist < T.GALAXY_MAX) scope = 'galaxy-map';
-  else scope = 'universe-map';
+  let scope = modeManager.current;
+
+  if (modeManager.current === 'solar-system') {
+    if (dist > T.SOLAR_OUT) scope = 'milky-way';
+  } else if (modeManager.current === 'milky-way') {
+    if (dist > T.MILKY_OUT) scope = 'galaxy-map';
+    else if (dist < T.MILKY_IN) scope = 'solar-system';
+  } else if (modeManager.current === 'galaxy-map') {
+    if (dist > T.GALAXY_OUT) scope = 'universe-map';
+    else if (dist < T.GALAXY_IN) scope = 'milky-way';
+  } else if (modeManager.current === 'universe-map') {
+    if (dist < T.UNIVERSE_IN) scope = 'galaxy-map';
+  }
+
   if (scope !== modeManager.current) {
     if (modeManager.switchTo(scope)) {
       scopeBanner.show(scope);
+      lastScopeSwitch = performance.now();
+      const cfg = modeCameraConfigs[scope];
+      if (cfg) controls.maxDistance = cfg.max;
     }
   }
 }
