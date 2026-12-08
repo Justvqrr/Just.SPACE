@@ -13,10 +13,12 @@ export function createInteriorView(planetData, baseRadius) {
   group.userData.planetId = planetData.id;
   group.userData.layers = data.layers;
   group.userData.layerGroups = [];
+  group.userData.scaleProgress = 0;
   group.userData.separation = 0;
-  group.userData.targetSeparation = 1;
+  group.userData.targetSeparation = 0;
   group.userData.cutOffset = 0;
-  group.userData.targetCutOffset = 1;
+  group.userData.targetCutOffset = 0;
+  group.userData.closing = false;
 
   const surfaceTex = generatePlanetTexture(planetData.id, planetData.color, 512);
 
@@ -31,10 +33,11 @@ export function createInteriorView(planetData, baseRadius) {
     const mainGeom = new THREE.SphereGeometry(r, 48, 32, CUT_START, CUT_LENGTH);
     const mainMat = new THREE.MeshStandardMaterial({
       color: i === 0 ? 0xffffff : layer.color,
-      roughness: 0.72,
-      metalness: 0.08,
+      roughness: 0.85,
+      metalness: 0.05,
       side: THREE.DoubleSide,
-      emissive: new THREE.Color(layer.color).multiplyScalar(0.06),
+      emissive: 0x000000,
+      flatShading: false,
     });
     if (i === 0) mainMat.map = surfaceTex;
     const mainMesh = new THREE.Mesh(mainGeom, mainMat);
@@ -53,14 +56,8 @@ export function createInteriorView(planetData, baseRadius) {
     layerGroup.add(mainMesh);
 
     const cutGeom = new THREE.SphereGeometry(r, 24, 20, CUT_START + CUT_LENGTH, Math.PI * 0.5);
-    const cutMat = new THREE.MeshStandardMaterial({
-      color: i === 0 ? 0xffffff : layer.color,
-      roughness: 0.72,
-      metalness: 0.08,
-      side: THREE.DoubleSide,
-      emissive: new THREE.Color(layer.color).multiplyScalar(0.06),
-    });
-    if (i === 0) cutMat.map = surfaceTex;
+    const cutMat = mainMat.clone();
+    if (i === 0 && surfaceTex) cutMat.map = surfaceTex;
     const cutMesh = new THREE.Mesh(cutGeom, cutMat);
     cutMesh.userData.isCutPiece = true;
     cutMesh.userData.pickable = true;
@@ -68,7 +65,6 @@ export function createInteriorView(planetData, baseRadius) {
     cutMesh.userData.layerData = mainMesh.userData.layerData;
     layerGroup.add(cutMesh);
 
-    const labelData = layer;
     layerGroup.userData.mainMesh = mainMesh;
     layerGroup.userData.cutMesh = cutMesh;
 
@@ -82,11 +78,27 @@ export function createInteriorView(planetData, baseRadius) {
 export function updateInterior(group, dt) {
   if (!group || !group.userData.isInterior) return;
 
+  const sp = group.userData.scaleProgress;
+  if (sp < 1 && !group.userData.closing) {
+    const ns = Math.min(1, sp + dt * 3.5);
+    group.userData.scaleProgress = ns;
+    const eased = 0.05 + (1 - Math.pow(1 - ns, 3)) * 0.95;
+    group.scale.setScalar(eased);
+    if (ns > 0.5) group.userData.targetSeparation = 1;
+    if (ns > 0.7) group.userData.targetCutOffset = 1;
+  } else if (group.userData.closing) {
+    const ns = Math.max(0, sp - dt * 3);
+    group.userData.scaleProgress = ns;
+    const eased = 0.05 + (1 - Math.pow(1 - ns, 3)) * 0.95;
+    group.scale.setScalar(eased);
+    group.userData.targetSeparation = 0;
+    group.userData.targetCutOffset = 0;
+  }
+
   const target = group.userData.targetSeparation || 0;
   const targetCut = group.userData.targetCutOffset || 0;
-
-  group.userData.separation += (target - group.userData.separation) * Math.min(1, dt * 3.5);
-  group.userData.cutOffset += (targetCut - group.userData.cutOffset) * Math.min(1, dt * 3.5);
+  group.userData.separation += (target - group.userData.separation) * Math.min(1, dt * 4);
+  group.userData.cutOffset += (targetCut - group.userData.cutOffset) * Math.min(1, dt * 4);
 
   const s = group.userData.separation;
   const co = group.userData.cutOffset;
@@ -95,20 +107,13 @@ export function updateInterior(group, dt) {
 
   for (let i = 0; i < n; i++) {
     const lg = layerGroups[i];
-    const offsetY = -i * s * 0.35;
+    const offsetY = -i * s * 0.45;
     lg.position.y = offsetY;
-
     if (lg.userData.cutMesh) {
       const baseRadius = lg.userData.baseRadius;
-      lg.userData.cutMesh.position.set(co * baseRadius * 1.6, 0, co * baseRadius * 1.2);
+      lg.userData.cutMesh.position.set(co * baseRadius * 1.8, 0, co * baseRadius * 1.4);
     }
   }
-}
-
-export function setInteriorSeparated(group, separated) {
-  if (!group || !group.userData.isInterior) return;
-  group.userData.targetSeparation = separated ? 1 : 0;
-  group.userData.targetCutOffset = separated ? 1 : 0;
 }
 
 export function disposeInterior(group) {
