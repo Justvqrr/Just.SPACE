@@ -3,7 +3,7 @@ import { CONFIG, J2000, J2000_DATE_MS } from '../config.js';
 export class SimClock {
   constructor() {
     this.paused = false;
-    this.speedIndex = 2;
+    this.speedIndex = CONFIG.REALTIME_SPEED_INDEX;
     this.daysSinceJ2000 = 0;
     this.elapsed = 0;
     this.realtime = true;
@@ -12,25 +12,25 @@ export class SimClock {
   }
 
   syncToReal() {
-    const now = Date.now();
-    this.daysSinceJ2000 = (now - J2000_DATE_MS) / 86400000;
+    this.daysSinceJ2000 = (Date.now() - J2000_DATE_MS) / 86400000;
   }
 
   get speed() {
-    return CONFIG.TIME_SPEED_STEPS[this.speedIndex];
+    return CONFIG.TIME_SPEED_STEPS[this.speedIndex] || 0;
   }
 
   get speedLabel() {
-    return CONFIG.TIME_SPEED_LABELS[this.speedIndex];
+    return CONFIG.TIME_SPEED_LABELS[this.speedIndex] || '1×';
+  }
+
+  get isLive() {
+    return this.speedIndex === CONFIG.REALTIME_SPEED_INDEX;
   }
 
   setSpeedIndex(idx) {
     this.speedIndex = idx;
-    if (idx === CONFIG.REALTIME_SPEED_INDEX) {
-      this.realtime = true;
-    } else {
-      this.realtime = false;
-    }
+    this.realtime = (idx === CONFIG.REALTIME_SPEED_INDEX);
+    if (this.realtime) this.syncToReal();
   }
 
   tick(dt) {
@@ -46,18 +46,19 @@ export class SimClock {
     this.elapsed += dt;
   }
 
-  async rewindToNow(duration = 1600) {
+  rewindToNow(duration = 1400) {
     this.rewinding = true;
     const targetDays = (Date.now() - J2000_DATE_MS) / 86400000;
     const start = this.daysSinceJ2000;
     const delta = targetDays - start;
-    if (Math.abs(delta) < 0.001) {
-      this.daysSinceJ2000 = targetDays;
-      this.realtime = true;
-      this.rewinding = false;
-      return;
-    }
     return new Promise(resolve => {
+      if (Math.abs(delta) < 0.001) {
+        this.daysSinceJ2000 = targetDays;
+        this.realtime = true;
+        this.rewinding = false;
+        resolve();
+        return;
+      }
       const startTime = performance.now();
       const animate = () => {
         const t = Math.min(1, (performance.now() - startTime) / duration);
@@ -77,9 +78,10 @@ export class SimClock {
 
   reset() {
     this.paused = false;
-    this.speedIndex = 2;
+    this.speedIndex = CONFIG.REALTIME_SPEED_INDEX;
     this.realtime = true;
     this.elapsed = 0;
+    this.rewinding = false;
     this.syncToReal();
   }
 
