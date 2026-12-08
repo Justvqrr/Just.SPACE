@@ -1,2 +1,2 @@
 # Just.SPACE
-Just SPACE, The SPACE System
+Just SPACE: The SPACE System.
