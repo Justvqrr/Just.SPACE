@@ -204,18 +204,22 @@ export class SolarSystemMode {
     const worldPos = new THREE.Vector3();
     planetMesh.getWorldPosition(worldPos);
     const displayRadius = planetMesh.userData.displayRadius || 1;
+
     const interior = createInteriorView(planetData, displayRadius);
     interior.position.copy(worldPos);
     interior.scale.setScalar(0.01);
     interior.userData.scaleProgress = 0;
     this.root.add(interior);
 
+    planetMesh.visible = false;
+    planetMesh.userData.wasHiddenForInterior = true;
+
     for (const lg of interior.userData.layerGroups) {
       this.pickables.push(lg.userData.mainMesh);
       this.pickables.push(lg.userData.cutMesh);
     }
 
-    this.currentInterior = { group: interior, planetMesh, worldPos };
+    this.currentInterior = { group: interior, planetMesh, worldPos: worldPos.clone() };
     this.interiorTargetPlanet = planetMesh;
     return interior;
   }
@@ -223,8 +227,13 @@ export class SolarSystemMode {
   exitInterior() {
     if (!this.currentInterior) return;
     const g = this.currentInterior.group;
+    const pMesh = this.currentInterior.planetMesh;
     this.root.remove(g);
     disposeInterior(g);
+    if (pMesh && pMesh.userData.wasHiddenForInterior) {
+      pMesh.visible = true;
+      pMesh.userData.wasHiddenForInterior = false;
+    }
     this.currentInterior = null;
     this.interiorTargetPlanet = null;
     this.refreshPickables();
@@ -271,16 +280,11 @@ export class SolarSystemMode {
       if (sp < 1) {
         const ns = Math.min(1, sp + dt * 3);
         this.currentInterior.group.userData.scaleProgress = ns;
-        const eased = 1 - Math.pow(1 - ns, 3);
+        const eased = 0.01 + (1 - Math.pow(1 - ns, 3)) * 0.99;
         this.currentInterior.group.scale.setScalar(eased);
         if (ns >= 0.5) setInteriorSeparated(this.currentInterior.group, true);
       }
       updateInterior(this.currentInterior.group, dt);
-      if (this.interiorTargetPlanet) {
-        const wpos = new THREE.Vector3();
-        this.interiorTargetPlanet.getWorldPosition(wpos);
-        this.currentInterior.group.position.copy(wpos);
-      }
     }
   }
 
