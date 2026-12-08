@@ -1,1 +1,180 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#05010f">
+<title>Just.SPACE — Cosmic Explorer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;700;900&family=JetBrains+Mono:wght@300;400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles/main.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='30' fill='none' stroke='%2300f0ff' stroke-width='3'/%3E%3Ccircle cx='50' cy='50' r='6' fill='%23ff00c8'/%3E%3C/svg%3E">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
 
+<div id="loader" class="loader">
+  <div class="loader-ambient"></div>
+  <div class="loader-inner">
+    <div class="loader-logo">
+      <svg viewBox="0 0 200 200" class="loader-svg">
+        <circle cx="100" cy="100" r="85" fill="none" stroke="currentColor" stroke-width="0.5" stroke-dasharray="3 6" class="loader-ring loader-ring-1"/>
+        <circle cx="100" cy="100" r="65" fill="none" stroke="currentColor" stroke-width="0.5" stroke-dasharray="2 8" class="loader-ring loader-ring-2"/>
+        <circle cx="100" cy="100" r="45" fill="none" stroke="currentColor" stroke-width="1" opacity="0.6" class="loader-ring loader-ring-3"/>
+        <circle cx="100" cy="100" r="14" fill="none" stroke="currentColor" stroke-width="2" class="loader-core"/>
+        <circle cx="100" cy="100" r="4" fill="currentColor" class="loader-dot"/>
+        <line x1="100" y1="15" x2="100" y2="185" stroke="currentColor" stroke-width="0.3" opacity="0.25"/>
+        <line x1="15" y1="100" x2="185" y2="100" stroke="currentColor" stroke-width="0.3" opacity="0.25"/>
+        <circle cx="100" cy="15" r="2" fill="currentColor"/>
+        <circle cx="185" cy="100" r="2" fill="currentColor"/>
+        <circle cx="100" cy="185" r="2" fill="currentColor"/>
+        <circle cx="15" cy="100" r="2" fill="currentColor"/>
+      </svg>
+      <div class="loader-orbit loader-orbit-1"></div>
+      <div class="loader-orbit loader-orbit-2"></div>
+    </div>
+    <div class="loader-brand">
+      <div class="loader-brand-main">JUST<span class="loader-brand-dot">.</span>SPACE</div>
+      <div class="loader-brand-sub">COSMIC EXPLORER — SESSION 001</div>
+    </div>
+    <div class="loader-task-container">
+      <div class="loader-task-line">
+        <span class="loader-bracket">[</span>
+        <span id="loader-task" class="loader-task">Sistem başlatılıyor</span>
+        <span class="loader-cursor">▮</span>
+        <span class="loader-bracket">]</span>
+      </div>
+      <div class="loader-progress">
+        <div id="loader-bar" class="loader-bar"></div>
+        <div class="loader-progress-glow"></div>
+      </div>
+      <div class="loader-percentage"><span id="loader-percent">00</span><span class="loader-percent-sign">%</span></div>
+    </div>
+    <div class="loader-footer">
+      <span>PLANETARY DYNAMICS</span>
+      <span class="loader-footer-sep">◇</span>
+      <span>J2000 ORBITAL ELEMENTS</span>
+      <span class="loader-footer-sep">◇</span>
+      <span>PROCEDURAL GENERATION</span>
+    </div>
+  </div>
+</div>
+
+<div id="app" class="app">
+
+<div id="stars-bg" class="stars-bg"></div>
+
+<header class="hud hud-tl">
+  <div class="hud-brand">
+    <span class="brand-mark">◉</span>
+    <span class="brand-text">JUST<span class="accent">.</span>SPACE</span>
+  </div>
+  <div class="hud-sub"><span class="hud-blink">▮</span> COSMIC EXPLORER v1.0</div>
+</header>
+
+<div class="hud hud-tr">
+  <div class="readout readout-date">
+    <div class="readout-label">EPOCH</div>
+    <div class="readout-value" id="readout-date">2000 OCA 01</div>
+  </div>
+  <div class="readout">
+    <div class="readout-label">TIME FLOW</div>
+    <div class="readout-value" id="readout-speed">1×</div>
+  </div>
+  <div class="readout">
+    <div class="readout-label">FPS</div>
+    <div class="readout-value" id="readout-fps">--</div>
+  </div>
+</div>
+
+<footer class="hud hud-bl">
+  <div class="mode-label" id="mode-label">SCOPE // SOLAR SYSTEM</div>
+  <div class="mode-hint" id="mode-hint">Gezegen seç · Sürükle: döndür · Tekerlek: zoom</div>
+</footer>
+
+<aside class="hud hud-br">
+  <div class="ctrl-block">
+    <label class="ctrl-label" for="time-slider">ZAMAN AKIŞI</label>
+    <input type="range" id="time-slider" min="0" max="6" step="1" value="2">
+    <div class="ctrl-readout"><span id="time-val">1×</span></div>
+  </div>
+  <div class="ctrl-btn-row">
+    <button class="cyber-btn" id="btn-pause" type="button"><span class="btn-icon">❚❚</span><span class="btn-text">DURDUR</span></button>
+    <button class="cyber-btn" id="btn-reset" type="button"><span class="btn-icon">↺</span><span class="btn-text">SIFIRLA</span></button>
+  </div>
+  <button class="cyber-btn cyber-btn-wide" id="btn-gravity" type="button"><span class="btn-icon">▦</span><span class="btn-text">KÜTLEÇEKİMİ</span></button>
+</aside>
+
+<button id="mode-trigger" class="mode-trigger" type="button" aria-label="Mod seç">
+  <svg viewBox="0 0 100 100" class="mode-trigger-svg">
+    <polygon points="50,4 93,27 93,73 50,96 7,73 7,27" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <polygon points="50,15 83,33 83,67 50,85 17,67 17,33" fill="none" stroke="currentColor" stroke-width="0.6" opacity="0.5"/>
+    <circle cx="50" cy="50" r="16" fill="none" stroke="currentColor" stroke-width="1.5"/>
+    <circle cx="50" cy="50" r="4" fill="currentColor"/>
+    <circle cx="50" cy="50" r="30" fill="none" stroke="currentColor" stroke-width="0.4" stroke-dasharray="2 4"/>
+  </svg>
+  <span class="mode-trigger-label">MOD</span>
+</button>
+
+<div id="mode-menu" class="mode-menu" hidden>
+  <div class="mode-menu-inner">
+    <div class="mode-menu-header">
+      <span class="accent">SELECT</span> OBSERVATION SCOPE
+      <button id="mode-close" class="mode-close" type="button">✕</button>
+    </div>
+    <div class="mode-grid">
+      <button class="mode-card" data-mode="solar-system">
+        <div class="mode-card-tag">SCOPE 01</div>
+        <div class="mode-card-title">GÜNEŞ SİSTEMİ</div>
+        <div class="mode-card-desc">Gezegenler, uydular, cüce gezegenler, asteroit kuşağı</div>
+        <div class="mode-card-scale">10⁹ — 10¹³ m</div>
+        <div class="mode-card-bar"><span style="width:100%"></span></div>
+      </button>
+      <button class="mode-card" data-mode="milky-way">
+        <div class="mode-card-tag">SCOPE 02</div>
+        <div class="mode-card-title">SAMANYOLU İÇİ</div>
+        <div class="mode-card-desc">Yıldızlar, yıldız sistemleri, ötegezegenler</div>
+        <div class="mode-card-scale">10¹³ — 10¹⁷ m</div>
+        <div class="mode-card-bar"><span style="width:75%"></span></div>
+      </button>
+      <button class="mode-card" data-mode="galaxy-map">
+        <div class="mode-card-tag">SCOPE 03</div>
+        <div class="mode-card-title">GALAKSİ HARİTASI</div>
+        <div class="mode-card-desc">Galaksiler, kümeler, süperkümeler, boşluklar</div>
+        <div class="mode-card-scale">10¹⁷ — 10²³ m</div>
+        <div class="mode-card-bar"><span style="width:50%"></span></div>
+      </button>
+      <button class="mode-card" data-mode="universe-map">
+        <div class="mode-card-tag">SCOPE 04</div>
+        <div class="mode-card-title">EVREN HARİTASI</div>
+        <div class="mode-card-desc">Kozmik ağ, filamentler, gözlemlenebilir evren</div>
+        <div class="mode-card-scale">10²³ — 10²⁷ m</div>
+        <div class="mode-card-bar"><span style="width:25%"></span></div>
+      </button>
+    </div>
+  </div>
+</div>
+
+<aside id="info-panel" class="info-panel" hidden>
+  <button id="info-close" class="info-close" type="button">✕</button>
+  <div class="info-body" id="info-body"></div>
+</aside>
+
+<main id="stage" class="stage"></main>
+
+<div class="vignette"></div>
+<div class="scanlines"></div>
+
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
