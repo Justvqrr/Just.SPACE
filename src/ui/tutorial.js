@@ -1,4 +1,4 @@
-const STORAGE_KEY = 'justspace_tutorial_seen';
+const STORAGE_KEY = 'justspace_tutorial_dismissed';
 
 function detectMobile() {
   return /Android|iPhone|iPad|iPod|Mobile|Touch/i.test(navigator.userAgent) || (navigator.maxTouchPoints > 0 && window.innerWidth < 900);
@@ -108,6 +108,8 @@ export function setupTutorial() {
   const body = document.getElementById('tutorial-body');
   const helpIcon = document.getElementById('help-icon');
 
+  if (!tutorial || !body) return { show: () => {}, hide: () => {} };
+
   const isMobile = detectMobile();
   body.innerHTML = isMobile ? buildMobileContent() : buildPCContent();
 
@@ -115,19 +117,20 @@ export function setupTutorial() {
     tutorial.hidden = false;
     requestAnimationFrame(() => tutorial.classList.add('visible'));
   };
+
   const hide = () => {
     tutorial.classList.remove('visible');
     setTimeout(() => { tutorial.hidden = true; }, 400);
-    try { localStorage.setItem(STORAGE_KEY, '1'); } catch (e) {}
+    try { sessionStorage.setItem(STORAGE_KEY, '1'); } catch (e) {}
   };
 
   closeBtn.addEventListener('click', hide);
   okBtn.addEventListener('click', hide);
   helpIcon.addEventListener('click', show);
 
-  let seen = false;
-  try { seen = localStorage.getItem(STORAGE_KEY) === '1'; } catch (e) {}
-  if (!seen) {
+  let dismissed = false;
+  try { dismissed = sessionStorage.getItem(STORAGE_KEY) === '1'; } catch (e) {}
+  if (!dismissed) {
     setTimeout(show, 900);
   }
 
