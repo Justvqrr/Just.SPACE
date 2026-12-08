@@ -12,36 +12,51 @@ export function createGravityGrid(visualMass, radius) {
 
   const warp = (x, z) => {
     const d = Math.sqrt(x * x + z * z);
-    const potential = -CONFIG.GRAVITY_STRENGTH_SCALE * visualMass / (d + 0.8);
-    const minY = -radius * 0.75;
-    return Math.max(minY, potential);
+    const potential = -CONFIG.GRAVITY_STRENGTH_SCALE * visualMass / (d + 0.5);
+    return Math.max(-radius * 0.5, potential);
   };
 
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
-    const y = warp(x, z);
-    pos.setY(i, y);
+    pos.setY(i, warp(x, z));
 
     const d = Math.sqrt(x * x + z * z);
     const t = Math.min(1, d / radius);
-    const hue = 0.55 - t * 0.15;
-    const light = 0.2 + (1 - t) * 0.55;
-    color.setHSL(hue, 0.95, light);
+    color.setHSL(0.55 - t * 0.12, 0.9, 0.2 + (1 - t) * 0.55);
     colors[i * 3] = color.r;
     colors[i * 3 + 1] = color.g;
     colors[i * 3 + 2] = color.b;
   }
   geom.setAttribute('color', new THREE.BufferAttribute(colors, 3));
-  geom.computeVertexNormals();
 
-  const mat = new THREE.MeshBasicMaterial({
-    vertexColors: true,
-    wireframe: true,
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { uOpacity: { value: 0.55 } },
+    vertexShader: `
+      attribute vec3 color;
+      varying vec3 vColor;
+      varying vec2 vUv;
+      void main() {
+        vColor = color;
+        vUv = uv;
+        gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+      }
+    `,
+    fragmentShader: `
+      uniform float uOpacity;
+      varying vec3 vColor;
+      varying vec2 vUv;
+      void main() {
+        float d = length(vUv - 0.5) * 2.0;
+        float fade = 1.0 - smoothstep(0.3, 1.0, d);
+        if (fade < 0.01) discard;
+        gl_FragColor = vec4(vColor, uOpacity * fade);
+      }
+    `,
     transparent: true,
-    opacity: 0.42,
-    depthWrite: false,
+    wireframe: true,
     blending: THREE.AdditiveBlending,
+    depthWrite: false,
   });
 
   const mesh = new THREE.Mesh(geom, mat);
@@ -50,9 +65,9 @@ export function createGravityGrid(visualMass, radius) {
 }
 
 export function visualMassFromReal(realMass) {
-  return 5 + Math.log10(realMass + 1) * 30;
+  return Math.max(1, Math.log10(realMass + 1) * 2);
 }
 
 export function gridRadiusFromMass(realMass) {
-  return 10 + visualMassFromReal(realMass) * 0.35;
+  return Math.max(1.5, Math.min(4, 1.5 + Math.log10(realMass + 1) * 0.5));
 }
